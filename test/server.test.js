@@ -1,6 +1,8 @@
-import { Buffer } from 'node:buffer';
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+
 import { test } from 'vitest';
+
 import { normalizeMoney } from '../server/money.js';
 import {
   applySyncResults,
@@ -9,22 +11,31 @@ import {
   canAutosaveLockedCart,
   isSummaryView,
   normalizePeriod,
-  normalizeProductIdentity
+  normalizeProductIdentity,
 } from '../server/period.js';
-import { extractProductFromHtml, fetchProduct, syncProduct, validateLotteUrl } from '../server/product.js';
+import {
+  extractProductFromHtml,
+  fetchProduct,
+  syncProduct,
+  validateLotteUrl,
+} from '../server/product.js';
 import { buildWorkbook, colLetter, crc32 } from '../server/xlsx.js';
 
 test('legacy period normalization does not throw', () => {
-  const period = normalizePeriod({
-    shoppingLocked: true,
-    updatedAt: '2026-06-11T00:00:00.000Z',
-    members: [],
-    items: []
-  }, {
-    key: '2026-06',
-    year: 2026,
-    month: 6
-  }, 200000);
+  const period = normalizePeriod(
+    {
+      shoppingLocked: true,
+      updatedAt: '2026-06-11T00:00:00.000Z',
+      members: [],
+      items: [],
+    },
+    {
+      key: '2026-06',
+      year: 2026,
+      month: 6,
+    },
+    200000,
+  );
 
   assert.equal(period.shoppingLocked, true);
   assert.equal(period.shoppingLockedAt, '2026-06-11T00:00:00.000Z');
@@ -33,7 +44,7 @@ test('legacy period normalization does not throw', () => {
 test('canAutosaveLockedCart only allows the short post-lock autosave window', () => {
   const period = {
     shoppingLocked: true,
-    shoppingLockedAt: '2026-06-11T00:00:00.000Z'
+    shoppingLockedAt: '2026-06-11T00:00:00.000Z',
   };
   const headers = new Headers({ 'x-lotte-lock-autosave': 'true' });
   const lockedAt = Date.parse(period.shoppingLockedAt);
@@ -45,23 +56,25 @@ test('canAutosaveLockedCart only allows the short post-lock autosave window', ()
 
 test('buildMemberCartItems preserves picked and delivered state and merges duplicate products', () => {
   const url = 'https://www.lottemart.vn/vi-wle/product/snack-pinattssu-oishi-80g-p123';
-  const existing = [{
-    id: 'existing-item',
-    memberId: 'member-1',
-    name: 'Snack',
-    url,
-    image: '',
-    category: 'Bánh Kẹo',
-    unitPrice: 10000,
-    quantity: 1,
-    picked: true,
-    delivered: true,
-    addedAt: '2026-06-01T00:00:00.000Z',
-    updatedAt: '2026-06-01T00:00:00.000Z'
-  }];
+  const existing = [
+    {
+      id: 'existing-item',
+      memberId: 'member-1',
+      name: 'Snack',
+      url,
+      image: '',
+      category: 'Bánh Kẹo',
+      unitPrice: 10000,
+      quantity: 1,
+      picked: true,
+      delivered: true,
+      addedAt: '2026-06-01T00:00:00.000Z',
+      updatedAt: '2026-06-01T00:00:00.000Z',
+    },
+  ];
   const incoming = [
     { id: 'existing-item', name: 'Snack', url, unitPrice: 9000, quantity: 2 },
-    { id: 'draft-item', name: 'Snack', url: `${url}?ref=test`, unitPrice: 9000, quantity: 3 }
+    { id: 'draft-item', name: 'Snack', url: `${url}?ref=test`, unitPrice: 9000, quantity: 3 },
   ];
 
   const items = buildMemberCartItems(existing, incoming, 'member-1', '2026-06-11T00:00:00.000Z');
@@ -75,13 +88,22 @@ test('buildMemberCartItems preserves picked and delivered state and merges dupli
 });
 
 test('normalizePeriod defaults delivered to false and accepts existing value', () => {
-  const period = normalizePeriod({
-    members: [{ id: 'm', name: 'A' }],
-    items: [
-      { url: 'https://www.lottemart.vn/vi-wle/product/x-p1', unitPrice: 1000, quantity: 1 },
-      { url: 'https://www.lottemart.vn/vi-wle/product/y-p2', unitPrice: 1000, quantity: 1, delivered: true }
-    ]
-  }, { key: '2026-06', year: 2026, month: 6 }, 200000);
+  const period = normalizePeriod(
+    {
+      members: [{ id: 'm', name: 'A' }],
+      items: [
+        { url: 'https://www.lottemart.vn/vi-wle/product/x-p1', unitPrice: 1000, quantity: 1 },
+        {
+          url: 'https://www.lottemart.vn/vi-wle/product/y-p2',
+          unitPrice: 1000,
+          quantity: 1,
+          delivered: true,
+        },
+      ],
+    },
+    { key: '2026-06', year: 2026, month: 6 },
+    200000,
+  );
 
   assert.equal(period.items[0].delivered, false);
   assert.equal(period.items[1].delivered, true);
@@ -121,7 +143,7 @@ test('extractProductFromHtml reads JSON-LD product data', () => {
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766'
+    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766',
   );
 
   assert.equal(product.name, 'Đậu Hà Lan Choice L Vị Wasabi 200G');
@@ -146,12 +168,15 @@ test('extractProductFromHtml falls back to meta tags and visible price', () => {
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766'
+    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766',
   );
 
   assert.equal(product.name, 'Choice L Wasabi Green Peas 200G');
   assert.equal(product.unitPrice, 50000);
-  assert.equal(product.image, 'https://www.lottemart.vn/media/catalog/product/cache/75x75/8/9/8935149555307-1.jpg.webp');
+  assert.equal(
+    product.image,
+    'https://www.lottemart.vn/media/catalog/product/cache/75x75/8/9/8935149555307-1.jpg.webp',
+  );
 });
 
 test('extractProductFromHtml prefers Lotte Next.js product content', () => {
@@ -198,7 +223,7 @@ test('extractProductFromHtml prefers Lotte Next.js product content', () => {
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766'
+    'https://www.lottemart.vn/vi-wle/product/choice-l-wasabi-green-peas-200g-8935149555307-p27766',
   );
 
   assert.equal(product.name, 'Đậu Hà Lan Choice L Vị Wasabi 200G');
@@ -233,7 +258,7 @@ test('extractProductFromHtml prefers the discounted Lotte price over the origina
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/nuoc-ngot-7up-huong-chanh-lon-320ml-8934588672118-p10761'
+    'https://www.lottemart.vn/vi-wle/product/nuoc-ngot-7up-huong-chanh-lon-320ml-8934588672118-p10761',
   );
 
   assert.equal(product.unitPrice, 7900);
@@ -249,7 +274,7 @@ test('extractProductFromHtml uses the displayed Lotte discount when product JSON
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/banh-chocopie-12p-396g-8936036020380-p4271'
+    'https://www.lottemart.vn/vi-wle/product/banh-chocopie-12p-396g-8936036020380-p4271',
   );
 
   assert.equal(product.unitPrice, 49500);
@@ -278,7 +303,7 @@ test('extractProductFromHtml uses the second Lotte category path level as the ai
 
   const product = extractProductFromHtml(
     html,
-    'https://www.lottemart.vn/vi-wle/product/vissan-sterilized-pork-sausage-90g-5-stick-x-18g-8934572174413-p17353'
+    'https://www.lottemart.vn/vi-wle/product/vissan-sterilized-pork-sausage-90g-5-stick-x-18g-8934572174413-p17353',
   );
 
   assert.equal(product.category, 'Thực Phẩm Đông Lạnh');
@@ -289,15 +314,23 @@ test('validateLotteUrl rejects unsupported domains', () => {
 });
 
 test('normalizeProductIdentity ignores query strings and trailing slash', () => {
-  const first = normalizeProductIdentity('https://www.lottemart.vn/vi-wle/product/snack-pinattssu-oishi-80g-p123?utm=test');
-  const second = normalizeProductIdentity('https://www.lottemart.vn/vi-wle/product/snack-pinattssu-oishi-80g-p123/');
+  const first = normalizeProductIdentity(
+    'https://www.lottemart.vn/vi-wle/product/snack-pinattssu-oishi-80g-p123?utm=test',
+  );
+  const second = normalizeProductIdentity(
+    'https://www.lottemart.vn/vi-wle/product/snack-pinattssu-oishi-80g-p123/',
+  );
 
   assert.equal(first, second);
 });
 
 test('normalizeProductIdentity collapses different store-locale URLs to the same product id', () => {
-  const wle = normalizeProductIdentity('https://www.lottemart.vn/vi-wle/product/dau-phong-pinattsu-vi-nuoc-cot-dua-95g-8934803043730-p11735');
-  const bdh = normalizeProductIdentity('https://www.lottemart.vn/vi-bdh/product/dau-phong-pinattsu-vi-nuoc-cot-dua-95g-8934803043730-p11735');
+  const wle = normalizeProductIdentity(
+    'https://www.lottemart.vn/vi-wle/product/dau-phong-pinattsu-vi-nuoc-cot-dua-95g-8934803043730-p11735',
+  );
+  const bdh = normalizeProductIdentity(
+    'https://www.lottemart.vn/vi-bdh/product/dau-phong-pinattsu-vi-nuoc-cot-dua-95g-8934803043730-p11735',
+  );
 
   assert.equal(wle, bdh);
   assert.equal(wle, 'lottemart:p11735');
@@ -320,8 +353,11 @@ test('buildWorkbook produces a valid ZIP containing the expected XLSX entries an
     sheetName: 'Sheet1',
     rows: [
       [{ value: 'Title', style: 1 }],
-      [{ value: 'No', style: 2 }, { value: 'Email', style: 2 }]
-    ]
+      [
+        { value: 'No', style: 2 },
+        { value: 'Email', style: 2 },
+      ],
+    ],
   });
 
   // ZIP local-header signature at offset 0, end-of-central-directory at end.
@@ -345,12 +381,9 @@ test('buildAttendanceReport only lists members who saved items, with styled head
     members: [
       { id: 'm1', name: 'anh9.do' },
       { id: 'm2', name: 'tuan12.nguyen' },
-      { id: 'm3', name: 'nam11.nguyen' }
+      { id: 'm3', name: 'nam11.nguyen' },
     ],
-    items: [
-      { memberId: 'm1' },
-      { memberId: 'm3' }
-    ]
+    items: [{ memberId: 'm1' }, { memberId: 'm3' }],
   };
   const buffer = buildAttendanceReport(period);
   const text = buffer.toString('latin1');
@@ -376,7 +409,7 @@ test('adding and syncing use the sale price when present and price each Lotte li
   const prices = new Map([
     [discountedUrl, { price: 59000, VND: { special_price: 49500, default: 49500, price: 59000 } }],
     [regularUrl, { VND: { special_price: 0, price: 59000 } }],
-    [unchangedUrl, { VND: { price: 8000 } }]
+    [unchangedUrl, { VND: { price: 8000 } }],
   ]);
   const requestedUrls = [];
   const productHtml = (price) => `
@@ -406,25 +439,40 @@ test('adding and syncing use the sale price when present and price each Lotte li
         item('a2', regularUrl, 49500),
         item('a3', discountedUrl, 59000),
         item('b1', unavailableUrl, 5000),
-        item('c1', unchangedUrl, 8000)
-      ]
+        item('c1', unchangedUrl, 8000),
+      ],
     };
 
     requestedUrls.length = 0;
     const urls = [...new Set(period.items.map(({ url }) => url))];
-    const result = applySyncResults(period, await Promise.all(
-      urls.map(async (url) => ({ url, result: await syncProduct(url) }))
-    ));
+    const result = applySyncResults(
+      period,
+      await Promise.all(urls.map(async (url) => ({ url, result: await syncProduct(url) }))),
+    );
 
     assert.deepEqual(requestedUrls, [discountedUrl, regularUrl, unavailableUrl, unchangedUrl]);
     assert.equal(result.checkedProductCount, 4);
-    assert.deepEqual(result.removedItems.map(({ id }) => id), ['b1']);
-    assert.deepEqual(result.priceUpdates.map(({ id, newPrice }) => [id, newPrice]), [
-      ['a1', discountedPrice], ['a2', regularPrice], ['a3', discountedPrice]
-    ]);
-    assert.deepEqual(period.items.map(({ id, unitPrice }) => [id, unitPrice]), [
-      ['a1', discountedPrice], ['a2', regularPrice], ['a3', discountedPrice], ['c1', 8000]
-    ]);
+    assert.deepEqual(
+      result.removedItems.map(({ id }) => id),
+      ['b1'],
+    );
+    assert.deepEqual(
+      result.priceUpdates.map(({ id, newPrice }) => [id, newPrice]),
+      [
+        ['a1', discountedPrice],
+        ['a2', regularPrice],
+        ['a3', discountedPrice],
+      ],
+    );
+    assert.deepEqual(
+      period.items.map(({ id, unitPrice }) => [id, unitPrice]),
+      [
+        ['a1', discountedPrice],
+        ['a2', regularPrice],
+        ['a3', discountedPrice],
+        ['c1', 8000],
+      ],
+    );
   } finally {
     globalThis.fetch = originalFetch;
   }

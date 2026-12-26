@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-/** Keeps every month in one JSON file. Reads and writes are synchronous, so a save is never half applied. */
+/** Persists all months in one JSON file, replacing it atomically after each save. */
 export function createStore(file) {
   mkdirSync(dirname(file), { recursive: true });
   let state = { periods: {} };
@@ -18,11 +18,15 @@ export function createStore(file) {
   return {
     get: (key) => structuredClone(periods.get(key)),
     put(period) {
-      const next = { ...state, periods: { ...Object.fromEntries(periods), [period.key]: period }, updatedAt: new Date().toISOString() };
+      const next = {
+        ...state,
+        periods: { ...Object.fromEntries(periods), [period.key]: period },
+        updatedAt: new Date().toISOString(),
+      };
       const temporary = `${file}.tmp`;
       writeFileSync(temporary, JSON.stringify(next, null, 2), 'utf8');
       renameSync(temporary, file);
       periods.set(period.key, structuredClone(period));
-    }
+    },
   };
 }

@@ -5,7 +5,7 @@ const CRC_TABLE = (() => {
   for (let i = 0; i < 256; i += 1) {
     let c = i;
     for (let j = 0; j < 8; j += 1) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[i] = c >>> 0;
   }
@@ -164,7 +164,7 @@ export function buildWorkbook({ sheetName = 'Sheet1', rows = [] } = {}) {
     { name: 'xl/workbook.xml', data: Buffer.from(workbookXml(sheetName), 'utf8') },
     { name: 'xl/_rels/workbook.xml.rels', data: Buffer.from(WORKBOOK_RELS, 'utf8') },
     { name: 'xl/styles.xml', data: Buffer.from(STYLES_XML, 'utf8') },
-    { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(worksheetXml(rows), 'utf8') }
+    { name: 'xl/worksheets/sheet1.xml', data: Buffer.from(worksheetXml(rows), 'utf8') },
   ];
   return zipStore(files);
 }

@@ -1,3 +1,4 @@
+import { errorResponse, HttpError, json, readJson } from './http.js';
 import { normalizeMoney, normalizeQuantity } from './money.js';
 import {
   applyCategories,
@@ -11,13 +12,12 @@ import {
   normalizePeriod,
   normalizeProductIdentity,
   periodPayload,
-  validatePeriodParts
+  validatePeriodParts,
 } from './period.js';
 import { fetchProduct, normalizeProductPayload, syncProduct } from './product.js';
-import { errorResponse, HttpError, json, readJson } from './http.js';
 
-/** Reads Lotte a few pages at a time, so one sync does not flood it. */
-export const LOTTE_BATCH_SIZE = 4;
+// Limit upstream requests to avoid overwhelming Lotte.
+const LOTTE_BATCH_SIZE = 4;
 
 /**
  * One month of shopping. Requests interleave only at an `await`, so every handler finishes its
@@ -32,7 +32,12 @@ export class PeriodRoom {
   async fetch(request) {
     try {
       const [, , , year, month, section = '', id = ''] = new URL(request.url).pathname.split('/');
-      return await this.route(request, validatePeriodParts(year, month), section, decodeURIComponent(id));
+      return await this.route(
+        request,
+        validatePeriodParts(year, month),
+        section,
+        decodeURIComponent(id),
+      );
     } catch (error) {
       return errorResponse(error);
     }
@@ -41,18 +46,30 @@ export class PeriodRoom {
   route(request, parsed, section, id) {
     const action = `${request.method} ${section}${id ? '/:id' : ''}`;
     switch (action) {
-      case 'GET ': return json(periodPayload(this.load(parsed)));
-      case 'GET events': return this.connect();
-      case 'GET export': return this.exportReport(parsed);
-      case 'POST sync': return this.sync(request, parsed);
-      case 'POST categories': return this.fillCategories(request, parsed);
-      case 'PUT settings': return this.saveSettings(request, parsed);
-      case 'PUT carts/:id': return this.saveCart(request, parsed, id);
-      case 'POST items': return this.addItem(request, parsed);
-      case 'PATCH items': return this.pickItems(request, parsed);
-      case 'PATCH items/:id': return this.updateItem(request, parsed, id);
-      case 'DELETE items/:id': return this.deleteItem(parsed, id);
-      default: throw new HttpError(404, 'API tháng không tồn tại.');
+      case 'GET ':
+        return json(periodPayload(this.load(parsed)));
+      case 'GET events':
+        return this.connect();
+      case 'GET export':
+        return this.exportReport(parsed);
+      case 'POST sync':
+        return this.sync(request, parsed);
+      case 'POST categories':
+        return this.fillCategories(request, parsed);
+      case 'PUT settings':
+        return this.saveSettings(request, parsed);
+      case 'PUT carts/:id':
+        return this.saveCart(request, parsed, id);
+      case 'POST items':
+        return this.addItem(request, parsed);
+      case 'PATCH items':
+        return this.pickItems(request, parsed);
+      case 'PATCH items/:id':
+        return this.updateItem(request, parsed, id);
+      case 'DELETE items/:id':
+        return this.deleteItem(parsed, id);
+      default:
+        throw new HttpError(404, 'API tháng không tồn tại.');
     }
   }
 
@@ -67,7 +84,7 @@ export class PeriodRoom {
     return periodPayload(period);
   }
 
-  /** Server-sent events: open pages reload the month when it changes. */
+  // Notify open pages to fetch the latest month without sending the full cart over SSE.
   connect() {
     const encoder = new TextEncoder();
     let send;
@@ -84,10 +101,14 @@ export class PeriodRoom {
         write('retry: 3000\n\n');
         heartbeat = setInterval(() => write(': ping\n\n'), 25000);
       },
-      cancel: stop
+      cancel: stop,
     });
     return new Response(body, {
-      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }
+      headers: {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-accel-buffering': 'no',
+      },
     });
   }
 
@@ -97,8 +118,8 @@ export class PeriodRoom {
       headers: {
         'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'content-disposition': `attachment; filename="${filename}"`,
-        'cache-control': 'no-store'
-      }
+        'cache-control': 'no-store',
+      },
     });
   }
 
@@ -109,9 +130,11 @@ export class PeriodRoom {
       throw new HttpError(400, `Mỗi lần chỉ kiểm tra từ 1 đến ${LOTTE_BATCH_SIZE} sản phẩm.`);
     }
     const known = new Set(this.load(parsed).items.map((item) => item.url));
-    return Promise.all([...new Set(urls)]
-      .filter((url) => known.has(url))
-      .map(async (url) => ({ url, result: await syncProduct(url) })));
+    return Promise.all(
+      [...new Set(urls)]
+        .filter((url) => known.has(url))
+        .map(async (url) => ({ url, result: await syncProduct(url) })),
+    );
   }
 
   async sync(request, parsed) {
@@ -120,7 +143,10 @@ export class PeriodRoom {
     const period = this.load(parsed);
     const summary = applySyncResults(period, results);
     const changed = summary.priceUpdates.length || summary.removedItems.length;
-    return json({ period: changed ? this.save(period, 'sync') : periodPayload(period), ...summary });
+    return json({
+      period: changed ? this.save(period, 'sync') : periodPayload(period),
+      ...summary,
+    });
   }
 
   async fillCategories(request, parsed) {
@@ -141,20 +167,34 @@ export class PeriodRoom {
 
     const now = new Date().toISOString();
     const existing = new Map(period.members.map((member) => [member.name.toLowerCase(), member]));
-    const members = names.map((name) => existing.get(name.toLowerCase())
-      || { id: crypto.randomUUID(), name, createdAt: now, cartSavedAt: '' });
+    const members = names.map(
+      (name) =>
+        existing.get(name.toLowerCase()) || {
+          id: crypto.randomUUID(),
+          name,
+          createdAt: now,
+          cartSavedAt: '',
+        },
+    );
     const memberIds = new Set(members.map((member) => member.id));
-    const removedWithItems = period.members.filter((member) => (
-      !memberIds.has(member.id) && period.items.some((item) => item.memberId === member.id)
-    ));
+    const removedWithItems = period.members.filter(
+      (member) =>
+        !memberIds.has(member.id) && period.items.some((item) => item.memberId === member.id),
+    );
     if (removedWithItems.length) {
-      throw new HttpError(409, `Không thể xoá ${removedWithItems.map((member) => member.name).join(', ')} vì đã có sản phẩm trong tháng này.`);
+      throw new HttpError(
+        409,
+        `Không thể xoá ${removedWithItems.map((member) => member.name).join(', ')} vì đã có sản phẩm trong tháng này.`,
+      );
     }
 
     const byName = new Map(members.map((member) => [member.name.toLowerCase(), member]));
     const unknown = specialNames.filter((name) => !byName.has(name.toLowerCase()));
     if (unknown.length) {
-      throw new HttpError(400, `Thành viên có budget đặc biệt chưa có trong danh sách chung: ${unknown.join(', ')}.`);
+      throw new HttpError(
+        400,
+        `Thành viên có budget đặc biệt chưa có trong danh sách chung: ${unknown.join(', ')}.`,
+      );
     }
     const specialBudget = normalizeMoney(body.specialMonthlyBudget);
     if (specialNames.length && !specialBudget) {
@@ -198,9 +238,10 @@ export class PeriodRoom {
 
   async addItem(request, parsed) {
     const body = await readJson(request);
-    const product = body.product && typeof body.product === 'object'
-      ? normalizeProductPayload(body.product, body.url)
-      : normalizeProductPayload(await fetchProduct(body.url));
+    const product =
+      body.product && typeof body.product === 'object'
+        ? normalizeProductPayload(body.product, body.url)
+        : normalizeProductPayload(await fetchProduct(body.url));
     const period = this.load(parsed);
     requireUnlocked(period);
     const member = period.members.find((entry) => entry.id === String(body.memberId || ''));
@@ -211,17 +252,25 @@ export class PeriodRoom {
     const now = new Date().toISOString();
     const quantity = normalizeQuantity(body.quantity);
     const key = normalizeProductIdentity(product.url);
-    const existing = period.items.find((item) => (
-      item.memberId === member.id && normalizeProductIdentity(item.url) === key
-    ));
+    const existing = period.items.find(
+      (item) => item.memberId === member.id && normalizeProductIdentity(item.url) === key,
+    );
     if (existing) {
       Object.assign(existing, product, {
-        quantity: normalizeQuantity(existing.quantity + quantity), picked: false, updatedAt: now
+        quantity: normalizeQuantity(existing.quantity + quantity),
+        picked: false,
+        updatedAt: now,
       });
     } else {
       period.items.push({
-        id: crypto.randomUUID(), memberId: member.id, ...product, quantity,
-        picked: false, delivered: false, addedAt: now, updatedAt: now
+        id: crypto.randomUUID(),
+        memberId: member.id,
+        ...product,
+        quantity,
+        picked: false,
+        delivered: false,
+        addedAt: now,
+        updatedAt: now,
       });
     }
     return json(this.save(period, existing ? 'item-merged' : 'item-created'), existing ? 200 : 201);
@@ -293,6 +342,9 @@ function requireSummaryView(request) {
 
 function requireUnlocked(period) {
   if (period.shoppingLocked) {
-    throw new HttpError(423, 'Danh sách shopping đã được chốt. Không thể thêm, sửa hoặc xoá sản phẩm.');
+    throw new HttpError(
+      423,
+      'Danh sách shopping đã được chốt. Không thể thêm, sửa hoặc xoá sản phẩm.',
+    );
   }
 }

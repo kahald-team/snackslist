@@ -13,7 +13,9 @@ export function validateLotteUrl(input) {
     throw Object.assign(new Error('Chỉ hỗ trợ link từ lottemart.vn.'), { statusCode: 400 });
   }
   if (!parsed.pathname.includes('/product/')) {
-    throw Object.assign(new Error('Link cần trỏ đến trang sản phẩm Lotte Mart.'), { statusCode: 400 });
+    throw Object.assign(new Error('Link cần trỏ đến trang sản phẩm Lotte Mart.'), {
+      statusCode: 400,
+    });
   }
   return parsed;
 }
@@ -27,8 +29,9 @@ export async function fetchProduct(url) {
       'accept-language': 'vi,en-US;q=0.9,en;q=0.8',
       'cache-control': 'no-cache',
       pragma: 'no-cache',
-      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36'
-    }
+      'user-agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125 Safari/537.36',
+    },
   };
   let response;
   let lastError;
@@ -46,13 +49,15 @@ export async function fetchProduct(url) {
   }
 
   if (!response) {
-    throw Object.assign(lastError || new Error('Không thể tải trang sản phẩm Lotte Mart.'), { statusCode: 502 });
+    throw Object.assign(lastError || new Error('Không thể tải trang sản phẩm Lotte Mart.'), {
+      statusCode: 502,
+    });
   }
 
   if (!response.ok) {
     throw Object.assign(new Error(`Lotte Mart trả về HTTP ${response.status}.`), {
       statusCode: 502,
-      upstreamStatus: response.status
+      upstreamStatus: response.status,
     });
   }
 
@@ -60,7 +65,7 @@ export async function fetchProduct(url) {
   if (response.url && new URL(response.url).pathname.includes('/disabled-product/')) {
     throw Object.assign(new Error('Sản phẩm này đã ngừng bán trên Lotte Mart.'), {
       statusCode: 422,
-      outOfStock: true
+      outOfStock: true,
     });
   }
 
@@ -69,7 +74,7 @@ export async function fetchProduct(url) {
   return {
     ...product,
     url: parsedUrl.toString(),
-    scrapedAt: new Date().toISOString()
+    scrapedAt: new Date().toISOString(),
   };
 }
 
@@ -78,28 +83,30 @@ export function extractProductFromHtml(html, productUrl) {
   const nextDataProduct = extractNextDataProduct(html, sourceUrl);
   const meta = readMetaTags(html, sourceUrl);
   const jsonCandidates = extractProductCandidatesFromJson(html, sourceUrl);
-  const bestJsonCandidate = nextDataProduct
-    || jsonCandidates.find((candidate) => candidate.name && candidate.unitPrice)
-    || jsonCandidates.find((candidate) => candidate.name)
-    || {};
+  const bestJsonCandidate =
+    nextDataProduct ||
+    jsonCandidates.find((candidate) => candidate.name && candidate.unitPrice) ||
+    jsonCandidates.find((candidate) => candidate.name) ||
+    {};
   const fallbackName = titleFromSlug(sourceUrl.pathname) || 'Sản phẩm Lotte Mart';
   const product = {
     name: cleanText(bestJsonCandidate.name || meta.title || fallbackName),
-    unitPrice: nextDataProduct?.unitPrice
-      || findDisplayedDiscountPrice(html)
-      || bestJsonCandidate.unitPrice
-      || meta.price
-      || findPriceInHtml(html),
+    unitPrice:
+      nextDataProduct?.unitPrice ||
+      findDisplayedDiscountPrice(html) ||
+      bestJsonCandidate.unitPrice ||
+      meta.price ||
+      findPriceInHtml(html),
     image: bestJsonCandidate.image || meta.image || imageFromBarcode(sourceUrl.pathname),
     currency: bestJsonCandidate.currency || meta.currency || 'VND',
     category: bestJsonCandidate.category || 'Khác',
-    inStock: bestJsonCandidate.inStock !== false
+    inStock: bestJsonCandidate.inStock !== false,
   };
 
   if (!product.unitPrice) {
     throw Object.assign(new Error('Không tìm thấy giá sản phẩm trên trang Lotte Mart.'), {
       statusCode: 422,
-      outOfStock: !product.inStock
+      outOfStock: !product.inStock,
     });
   }
   return product;
@@ -189,10 +196,11 @@ function extractNextDataProduct(html, sourceUrl) {
   }
   try {
     const data = JSON.parse(decodeHtml(raw));
-    const content = data?.props?.pageProps?.content
-      || data?.props?.pageProps?.product
-      || data?.props?.pageProps?.data?.product
-      || dehydratedProduct(data?.props?.pageProps?.dehydratedState);
+    const content =
+      data?.props?.pageProps?.content ||
+      data?.props?.pageProps?.product ||
+      data?.props?.pageProps?.data?.product ||
+      dehydratedProduct(data?.props?.pageProps?.dehydratedState);
     if (!content || typeof content !== 'object') {
       return null;
     }
@@ -209,9 +217,10 @@ function extractNextDataProduct(html, sourceUrl) {
 /** Current Lotte pages keep the product in a serialized React Query cache. */
 function dehydratedProduct(state) {
   const queries = Array.isArray(state?.queries) ? state.queries : [];
-  const detail = queries.find(({ queryKey } = {}) => (
-    Array.isArray(queryKey) && queryKey[0] === 'product' && queryKey[1] === 'detail'
-  ));
+  const detail = queries.find(
+    ({ queryKey } = {}) =>
+      Array.isArray(queryKey) && queryKey[0] === 'product' && queryKey[1] === 'detail',
+  );
   return detail?.state?.data;
 }
 
@@ -231,9 +240,10 @@ function collectProductCandidates(value, sourceUrl, candidates, depth = 0) {
 
   const candidate = candidateFromObject(value, sourceUrl);
   if (candidate.name || candidate.unitPrice || candidate.image) {
-    const score = Number(Boolean(candidate.name)) * 3
-      + Number(Boolean(candidate.unitPrice)) * 4
-      + Number(Boolean(candidate.image)) * 2;
+    const score =
+      Number(Boolean(candidate.name)) * 3 +
+      Number(Boolean(candidate.unitPrice)) * 4 +
+      Number(Boolean(candidate.image)) * 2;
     if (score >= 5) {
       candidates.push(candidate);
     }
@@ -251,7 +261,7 @@ function candidateFromObject(obj, sourceUrl) {
     obj.product_name,
     obj.title,
     obj.meta_title,
-    obj.displayName
+    obj.displayName,
   );
   const lottePrice = obj.price?.VND ?? obj.price?.vnd;
   const unitPrice = firstPrice(
@@ -276,9 +286,10 @@ function candidateFromObject(obj, sourceUrl) {
     obj?.price_range?.minimum_price?.final_price?.value,
     obj?.priceRange?.minimumPrice?.finalPrice?.value,
     obj?.prices?.price?.value,
-    obj?.price_info?.final_price
+    obj?.price_info?.final_price,
   );
-  const image = firstImage(sourceUrl,
+  const image = firstImage(
+    sourceUrl,
     obj.image,
     obj.image_url,
     obj.imageUrl,
@@ -289,7 +300,7 @@ function candidateFromObject(obj, sourceUrl) {
     obj.small_image,
     obj.media_gallery_entries,
     obj.mediaGallery,
-    obj.media_gallery
+    obj.media_gallery,
   );
   const currency = firstString(obj.priceCurrency, obj.currency, obj?.offers?.priceCurrency);
   const category = categoryFromObject(obj);
@@ -299,15 +310,13 @@ function candidateFromObject(obj, sourceUrl) {
     image,
     currency: currency ? currency.toUpperCase() : '',
     category,
-    inStock: obj.inStock
+    inStock: obj.inStock,
   };
 }
 
 function categoryFromObject(obj) {
-  const paths = obj.category_full_path
-    || obj.categoryFullPath
-    || obj.category_path
-    || obj.categoryPath;
+  const paths =
+    obj.category_full_path || obj.categoryFullPath || obj.category_path || obj.categoryPath;
   const values = Array.isArray(paths) ? paths : [paths];
 
   for (const value of values) {
@@ -362,7 +371,7 @@ function firstPrice(...values) {
         value.VND?.price,
         value.vnd?.special_price,
         value.vnd?.default,
-        value.vnd?.price
+        value.vnd?.price,
       );
       if (price > 0) {
         return price;
@@ -399,7 +408,16 @@ function imageFromValue(sourceUrl, value) {
     return '';
   }
   if (typeof value === 'object') {
-    return firstImage(sourceUrl, value.url, value.src, value.image, value.file, value.path, value.large, value.medium);
+    return firstImage(
+      sourceUrl,
+      value.url,
+      value.src,
+      value.image,
+      value.file,
+      value.path,
+      value.large,
+      value.medium,
+    );
   }
   return '';
 }
@@ -409,7 +427,9 @@ function looksLikeImage(value) {
 }
 
 function findDisplayedDiscountPrice(html) {
-  const blocks = html.matchAll(/<div\b[^>]*\bclass=["'](field-price(?:-old)?)(?:\s[^"']*)?["'][^>]*>([\s\S]*?)<\/div>/gi);
+  const blocks = html.matchAll(
+    /<div\b[^>]*\bclass=["'](field-price(?:-old)?)(?:\s[^"']*)?["'][^>]*>([\s\S]*?)<\/div>/gi,
+  );
   const originalBlock = blocks.next().value;
   const discountedBlock = blocks.next().value;
   if (originalBlock?.[1] !== 'field-price-old' || discountedBlock?.[1] !== 'field-price') {
@@ -444,7 +464,7 @@ function titleFromSlug(pathname) {
   return slug
     .split('-')
     .filter(Boolean)
-    .map((word) => word.length <= 2 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1))
+    .map((word) => (word.length <= 2 ? word.toUpperCase() : word[0].toUpperCase() + word.slice(1)))
     .join(' ');
 }
 
@@ -502,7 +522,7 @@ export function normalizeProductPayload(product, fallbackUrl) {
     unitPrice: normalizeMoney(product.unitPrice || product.price),
     image: String(product.image || '').trim(),
     category: cleanText(product.category) || 'Khác',
-    url: parsedUrl.toString()
+    url: parsedUrl.toString(),
   };
   if (!normalized.unitPrice) {
     throw Object.assign(new Error('Sản phẩm chưa có giá hợp lệ.'), { statusCode: 400 });
@@ -519,6 +539,9 @@ export async function syncProduct(url) {
     if (error.outOfStock || error.upstreamStatus === 404 || error.upstreamStatus === 410) {
       return { status: 'out-of-stock' };
     }
-    return { status: 'error', message: error.upstreamStatus ? `HTTP ${error.upstreamStatus}` : error.message };
+    return {
+      status: 'error',
+      message: error.upstreamStatus ? `HTTP ${error.upstreamStatus}` : error.message,
+    };
   }
 }

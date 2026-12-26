@@ -14,7 +14,10 @@ export function errorResponse(error) {
   if (status >= 500) {
     console.error(error);
   }
-  return json({ error: status === 500 ? 'Có lỗi server. Vui lòng thử lại.' : error.message }, status);
+  return json(
+    { error: status === 500 ? 'Có lỗi server. Vui lòng thử lại.' : error.message },
+    status,
+  );
 }
 
 /** Enforces the real byte count, including requests without Content-Length. */

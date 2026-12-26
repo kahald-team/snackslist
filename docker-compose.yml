@@ -3,7 +3,7 @@ services:
     build: .
     container_name: lotte-team-cart
     ports:
-      - "9999:9999"
+      - '9999:9999'
     environment:
       HOST: 0.0.0.0
       PORT: 9999

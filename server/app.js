@@ -3,9 +3,10 @@ import http from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+
 import { errorResponse, HttpError, json, readJson } from './http.js';
-import { PeriodRoom } from './period-room.js';
 import { validatePeriodParts } from './period.js';
+import { PeriodRoom } from './period-room.js';
 import { fetchProduct } from './product.js';
 import { createStore } from './store.js';
 
@@ -17,10 +18,8 @@ const MIME_TYPES = {
   '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
-  '.ttf': 'font/ttf'
 };
 
-/** Returns a function that answers a web Request with a Response. */
 export function createApp({ dataFile, staticDir }) {
   const store = createStore(dataFile);
   const rooms = new Map();
@@ -41,7 +40,9 @@ export function createApp({ dataFile, staticDir }) {
       try {
         return json(await fetchProduct(String(body.url || '')));
       } catch (error) {
-        throw error.statusCode ? error : new HttpError(502, 'Không thể tải trang sản phẩm Lotte Mart.');
+        throw error.statusCode
+          ? error
+          : new HttpError(502, 'Không thể tải trang sản phẩm Lotte Mart.');
       }
     }
     const match = url.pathname.match(PERIOD_PATH);
@@ -70,9 +71,11 @@ export function createApp({ dataFile, staticDir }) {
       headers: {
         'content-type': MIME_TYPES[extname(file).toLowerCase()] || 'application/octet-stream',
         // Built files carry a content hash in their name; the page itself must always be fresh.
-        'cache-control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-store',
-        'x-content-type-options': 'nosniff'
-      }
+        'cache-control': url.pathname.startsWith('/assets/')
+          ? 'public, max-age=31536000, immutable'
+          : 'no-store',
+        'x-content-type-options': 'nosniff',
+      },
     });
   }
 
@@ -95,7 +98,7 @@ function toRequest(req) {
   return new Request(`http://${req.headers.host || 'localhost'}${req.url}`, {
     method: req.method,
     headers,
-    ...(hasBody && { body: Readable.toWeb(req), duplex: 'half' })
+    ...(hasBody && { body: Readable.toWeb(req), duplex: 'half' }),
   });
 }
 
@@ -119,7 +122,8 @@ export function createServer(options) {
       await pipeline(Readable.fromWeb(response.body), res);
     } catch (error) {
       // A visitor closing the page ends its event stream early; that is normal.
-      if (!['ERR_STREAM_PREMATURE_CLOSE', 'ECONNRESET', 'ABORT_ERR'].includes(error.code)) console.error(error);
+      if (!['ERR_STREAM_PREMATURE_CLOSE', 'ECONNRESET', 'ABORT_ERR'].includes(error.code))
+        console.error(error);
       res.destroy();
     }
   });

@@ -26,7 +26,7 @@ export function createPeriodApi(route) {
       response = await fetch(url, {
         method,
         headers: { 'content-type': 'application/json', 'x-lotte-view': route.view, ...headers },
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch {
       throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.');
@@ -42,7 +42,7 @@ export function createPeriodApi(route) {
     path,
     request,
     period: (suffix, options) => request(path(suffix), options),
-    watch: (onChange) => watchPeriod(path('/events'), onChange)
+    watch: (onChange) => watchPeriod(path('/events'), onChange),
   };
 }
 
@@ -80,7 +80,7 @@ function watchPeriod(path, onChange) {
 
 const LOTTE_BATCH_SIZE = 4;
 
-/** The server checks a few Lotte links per request; this walks through all of them. */
+/** Visits each distinct product link in batches accepted by the server. */
 export async function forEachLinkBatch(items, run) {
   const urls = [...new Set(items.map((item) => item.url))];
   for (let index = 0; index < urls.length; index += LOTTE_BATCH_SIZE) {

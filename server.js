@@ -1,5 +1,6 @@
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
+
 import { createServer } from './server/app.js';
 
 const port = Number(process.env.PORT || 5173);
@@ -7,7 +8,7 @@ const host = process.env.HOST || '0.0.0.0';
 
 const server = createServer({
   dataFile: fileURLToPath(new URL('./data/list.json', import.meta.url)),
-  staticDir: fileURLToPath(new URL('./dist', import.meta.url))
+  staticDir: fileURLToPath(new URL('./dist', import.meta.url)),
 });
 
 server.listen(port, host, () => {

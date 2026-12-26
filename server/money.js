@@ -5,7 +5,10 @@ export function normalizeMoney(value) {
   if (typeof value !== 'string') {
     return 0;
   }
-  const normalized = value.replace(/[^\d.,-]/g, '').replace(/\./g, '').replace(',', '.');
+  const normalized = value
+    .replace(/[^\d.,-]/g, '')
+    .replace(/\./g, '')
+    .replace(',', '.');
   const parsed = Number(normalized);
   return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
 }
