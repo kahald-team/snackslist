@@ -1,4 +1,4 @@
-function normalizeMoney(value) {
+export function normalizeMoney(value) {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return Math.max(0, Math.round(value));
   }
@@ -10,15 +10,10 @@ function normalizeMoney(value) {
   return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed)) : 0;
 }
 
-function normalizeQuantity(value) {
+export function normalizeQuantity(value) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) {
     return 1;
   }
   return Math.min(999, Math.max(1, Math.round(parsed)));
 }
-
-module.exports = {
-  normalizeMoney,
-  normalizeQuantity
-};

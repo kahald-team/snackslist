@@ -1,8 +1,8 @@
-const { normalizeMoney } = require('./money');
+import { normalizeMoney } from './money.js';
 
 const LOTTE_HOST_PATTERN = /(^|\.)lottemart\.vn$/i;
 
-function validateLotteUrl(input) {
+export function validateLotteUrl(input) {
   let parsed;
   try {
     parsed = new URL(String(input || '').trim());
@@ -18,7 +18,7 @@ function validateLotteUrl(input) {
   return parsed;
 }
 
-async function fetchProduct(url) {
+export async function fetchProduct(url) {
   const parsedUrl = validateLotteUrl(url);
   const requestOptions = {
     redirect: 'follow',
@@ -56,6 +56,14 @@ async function fetchProduct(url) {
     });
   }
 
+  // Discontinued products answer 200 after redirecting to a page of suggestions.
+  if (response.url && new URL(response.url).pathname.includes('/disabled-product/')) {
+    throw Object.assign(new Error('Sản phẩm này đã ngừng bán trên Lotte Mart.'), {
+      statusCode: 422,
+      outOfStock: true
+    });
+  }
+
   const html = await response.text();
   const product = extractProductFromHtml(html, parsedUrl.toString());
   return {
@@ -65,7 +73,7 @@ async function fetchProduct(url) {
   };
 }
 
-function extractProductFromHtml(html, productUrl) {
+export function extractProductFromHtml(html, productUrl) {
   const sourceUrl = new URL(productUrl);
   const nextDataProduct = extractNextDataProduct(html, sourceUrl);
   const meta = readMetaTags(html, sourceUrl);
@@ -84,11 +92,15 @@ function extractProductFromHtml(html, productUrl) {
       || findPriceInHtml(html),
     image: bestJsonCandidate.image || meta.image || imageFromBarcode(sourceUrl.pathname),
     currency: bestJsonCandidate.currency || meta.currency || 'VND',
-    category: bestJsonCandidate.category || 'Khác'
+    category: bestJsonCandidate.category || 'Khác',
+    inStock: bestJsonCandidate.inStock !== false
   };
 
   if (!product.unitPrice) {
-    throw Object.assign(new Error('Không tìm thấy giá sản phẩm trên trang Lotte Mart.'), { statusCode: 422 });
+    throw Object.assign(new Error('Không tìm thấy giá sản phẩm trên trang Lotte Mart.'), {
+      statusCode: 422,
+      outOfStock: !product.inStock
+    });
   }
   return product;
 }
@@ -179,7 +191,8 @@ function extractNextDataProduct(html, sourceUrl) {
     const data = JSON.parse(decodeHtml(raw));
     const content = data?.props?.pageProps?.content
       || data?.props?.pageProps?.product
-      || data?.props?.pageProps?.data?.product;
+      || data?.props?.pageProps?.data?.product
+      || dehydratedProduct(data?.props?.pageProps?.dehydratedState);
     if (!content || typeof content !== 'object') {
       return null;
     }
@@ -191,6 +204,15 @@ function extractNextDataProduct(html, sourceUrl) {
   } catch {
     return null;
   }
+}
+
+/** Current Lotte pages keep the product in a serialized React Query cache. */
+function dehydratedProduct(state) {
+  const queries = Array.isArray(state?.queries) ? state.queries : [];
+  const detail = queries.find(({ queryKey } = {}) => (
+    Array.isArray(queryKey) && queryKey[0] === 'product' && queryKey[1] === 'detail'
+  ));
+  return detail?.state?.data;
 }
 
 function collectProductCandidates(value, sourceUrl, candidates, depth = 0) {
@@ -259,7 +281,9 @@ function candidateFromObject(obj, sourceUrl) {
   const image = firstImage(sourceUrl,
     obj.image,
     obj.image_url,
+    obj.imageUrl,
     obj.thumbnail_url,
+    obj.thumbnailUrl,
     obj.images,
     obj.thumbnail,
     obj.small_image,
@@ -274,7 +298,8 @@ function candidateFromObject(obj, sourceUrl) {
     unitPrice,
     image,
     currency: currency ? currency.toUpperCase() : '',
-    category
+    category,
+    inStock: obj.inStock
   };
 }
 
@@ -293,7 +318,8 @@ function categoryFromObject(obj) {
       .split('/')
       .map((segment) => cleanText(segment))
       .filter(Boolean);
-    if (segments.length >= 2) {
+    // "Virtual cat" paths describe delivery promotions, not a store aisle.
+    if (segments.length >= 2 && segments[0].toLowerCase() !== 'virtual cat') {
       return segments[1];
     }
   }
@@ -469,7 +495,7 @@ function absolutizeUrl(value, sourceUrl) {
   }
 }
 
-function normalizeProductPayload(product, fallbackUrl) {
+export function normalizeProductPayload(product, fallbackUrl) {
   const parsedUrl = validateLotteUrl(product.url || fallbackUrl);
   const normalized = {
     name: cleanText(product.name) || titleFromSlug(parsedUrl.pathname) || 'Sản phẩm Lotte Mart',
@@ -484,24 +510,15 @@ function normalizeProductPayload(product, fallbackUrl) {
   return normalized;
 }
 
-async function syncProduct(url) {
+export async function syncProduct(url) {
   try {
-    return { status: 'ok', product: await fetchProduct(url) };
+    const product = await fetchProduct(url);
+    return product.inStock ? { status: 'ok', product } : { status: 'out-of-stock' };
   } catch (error) {
-    if (error.upstreamStatus === 404 || error.upstreamStatus === 410) {
-      return { status: 'out-of-stock', reason: `HTTP ${error.upstreamStatus}` };
-    }
-    if (error.statusCode === 422) {
-      return { status: 'out-of-stock', reason: 'no-price' };
+    // An unreadable price is an error, never proof that the product is gone.
+    if (error.outOfStock || error.upstreamStatus === 404 || error.upstreamStatus === 410) {
+      return { status: 'out-of-stock' };
     }
     return { status: 'error', message: error.upstreamStatus ? `HTTP ${error.upstreamStatus}` : error.message };
   }
 }
-
-module.exports = {
-  extractProductFromHtml,
-  fetchProduct,
-  normalizeProductPayload,
-  syncProduct,
-  validateLotteUrl
-};

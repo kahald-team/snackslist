@@ -1,23 +1,20 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const {
+import { Buffer } from 'node:buffer';
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+import { normalizeMoney } from '../server/money.js';
+import {
+  applySyncResults,
   buildAttendanceReport,
   buildMemberCartItems,
   canAutosaveLockedCart,
-  createInitialState,
-  extractProductFromHtml,
   isSummaryView,
-  normalizeMoney,
   normalizePeriod,
-  normalizeProductIdentity,
-  syncPeriodProducts,
-  validateLotteUrl
-} = require('../server');
-const { fetchProduct } = require('../server/product');
-const { buildWorkbook, crc32, colLetter } = require('../server/xlsx');
+  normalizeProductIdentity
+} from '../server/period.js';
+import { extractProductFromHtml, fetchProduct, syncProduct, validateLotteUrl } from '../server/product.js';
+import { buildWorkbook, colLetter, crc32 } from '../server/xlsx.js';
 
-test('state initialization and legacy period normalization do not throw', () => {
-  assert.deepEqual(createInitialState().periods, {});
+test('legacy period normalization does not throw', () => {
   const period = normalizePeriod({
     shoppingLocked: true,
     updatedAt: '2026-06-11T00:00:00.000Z',
@@ -38,12 +35,12 @@ test('canAutosaveLockedCart only allows the short post-lock autosave window', ()
     shoppingLocked: true,
     shoppingLockedAt: '2026-06-11T00:00:00.000Z'
   };
-  const request = { headers: { 'x-lotte-lock-autosave': 'true' } };
+  const headers = new Headers({ 'x-lotte-lock-autosave': 'true' });
   const lockedAt = Date.parse(period.shoppingLockedAt);
 
-  assert.equal(canAutosaveLockedCart(period, request, lockedAt + 1000), true);
-  assert.equal(canAutosaveLockedCart(period, request, lockedAt + 31000), false);
-  assert.equal(canAutosaveLockedCart(period, { headers: {} }, lockedAt + 1000), false);
+  assert.equal(canAutosaveLockedCart(period, headers, lockedAt + 1000), true);
+  assert.equal(canAutosaveLockedCart(period, headers, lockedAt + 31000), false);
+  assert.equal(canAutosaveLockedCart(period, new Headers(), lockedAt + 1000), false);
 });
 
 test('buildMemberCartItems preserves picked and delivered state and merges duplicate products', () => {
@@ -91,9 +88,9 @@ test('normalizePeriod defaults delivered to false and accepts existing value', (
 });
 
 test('isSummaryView only permits picked updates from the summary view', () => {
-  assert.equal(isSummaryView({ headers: { 'x-lotte-view': 'summary' } }), true);
-  assert.equal(isSummaryView({ headers: { 'x-lotte-view': 'shopping' } }), false);
-  assert.equal(isSummaryView({ headers: {} }), false);
+  assert.equal(isSummaryView(new Headers({ 'x-lotte-view': 'summary' })), true);
+  assert.equal(isSummaryView(new Headers({ 'x-lotte-view': 'shopping' })), false);
+  assert.equal(isSummaryView(new Headers()), false);
 });
 
 test('normalizeMoney handles Vietnamese currency strings', () => {
@@ -370,7 +367,7 @@ test('buildAttendanceReport only lists members who saved items, with styled head
 });
 
 test('adding and syncing use the sale price when present and price each Lotte link independently', async () => {
-  const originalFetch = global.fetch;
+  const originalFetch = globalThis.fetch;
   const productPath = '/product/banh-chocopie-12p-396g-8936036020380-p4271';
   const discountedUrl = `https://www.lottemart.vn/vi-wle${productPath}`;
   const regularUrl = `https://www.lottemart.vn/vi-bdh${productPath}`;
@@ -387,7 +384,7 @@ test('adding and syncing use the sale price when present and price each Lotte li
       ${JSON.stringify({ props: { pageProps: { content: { name: 'Snack', price } } } })}
     </script>
   `;
-  global.fetch = async (url) => {
+  globalThis.fetch = async (url) => {
     requestedUrls.push(url);
     if (url === unavailableUrl) {
       return { ok: false, status: 404, text: async () => '' };
@@ -414,11 +411,13 @@ test('adding and syncing use the sale price when present and price each Lotte li
     };
 
     requestedUrls.length = 0;
-    const result = await syncPeriodProducts(period);
+    const urls = [...new Set(period.items.map(({ url }) => url))];
+    const result = applySyncResults(period, await Promise.all(
+      urls.map(async (url) => ({ url, result: await syncProduct(url) }))
+    ));
 
     assert.deepEqual(requestedUrls, [discountedUrl, regularUrl, unavailableUrl, unchangedUrl]);
     assert.equal(result.checkedProductCount, 4);
-    assert.equal(result.outOfStockCount, 1);
     assert.deepEqual(result.removedItems.map(({ id }) => id), ['b1']);
     assert.deepEqual(result.priceUpdates.map(({ id, newPrice }) => [id, newPrice]), [
       ['a1', discountedPrice], ['a2', regularPrice], ['a3', discountedPrice]
@@ -427,6 +426,6 @@ test('adding and syncing use the sale price when present and price each Lotte li
       ['a1', discountedPrice], ['a2', regularPrice], ['a3', discountedPrice], ['c1', 8000]
     ]);
   } finally {
-    global.fetch = originalFetch;
+    globalThis.fetch = originalFetch;
   }
 });

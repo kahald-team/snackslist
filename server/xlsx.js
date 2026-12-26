@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer';
+
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i += 1) {
@@ -10,7 +12,7 @@ const CRC_TABLE = (() => {
   return table;
 })();
 
-function crc32(buf) {
+export function crc32(buf) {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i += 1) {
     c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
@@ -27,7 +29,7 @@ function xmlEscape(value) {
     .replace(/'/g, '&apos;');
 }
 
-function colLetter(index) {
+export function colLetter(index) {
   let n = index;
   let s = '';
   while (n > 0) {
@@ -155,7 +157,7 @@ function zipStore(files) {
   return Buffer.concat([...localChunks, centralData, eocd]);
 }
 
-function buildWorkbook({ sheetName = 'Sheet1', rows = [] } = {}) {
+export function buildWorkbook({ sheetName = 'Sheet1', rows = [] } = {}) {
   const files = [
     { name: '[Content_Types].xml', data: Buffer.from(CONTENT_TYPES, 'utf8') },
     { name: '_rels/.rels', data: Buffer.from(ROOT_RELS, 'utf8') },
@@ -166,9 +168,3 @@ function buildWorkbook({ sheetName = 'Sheet1', rows = [] } = {}) {
   ];
   return zipStore(files);
 }
-
-module.exports = {
-  buildWorkbook,
-  crc32,
-  colLetter
-};

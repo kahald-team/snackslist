@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "snackslist",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-04",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PERIODS", "class_name": "PeriodRoom" },
+      { "name": "LOTTE", "class_name": "LotteReader" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PeriodRoom", "LotteReader"] }],
+  // Local sign-in only. Production identity comes from Cloudflare Access; without it the API answers 403.
+  "access": { "dev": { "aud": "local", "identity": { "email": "local@example.com" } } }
+}
