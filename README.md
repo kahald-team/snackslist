@@ -1,82 +1,94 @@
-# Snackslist
+# Snack Time
 
-Trang nội bộ để team dán link sản phẩm LOTTE Mart, gom danh sách mua theo từng tháng và theo dõi việc lấy hàng.
+Ứng dụng nội bộ cho team gom danh sách mua LOTTE Mart theo tháng, quản lý ngân sách và theo dõi việc mua, nhận hàng. Repository và các tài nguyên Docker dùng tên `snackslist`.
 
-Tên hiển thị là **Snack Time**; tên repository, package và tài nguyên Docker là `snackslist`.
+## Chạy ứng dụng
 
-## Chạy bằng Docker
+### Docker
 
-```powershell
+Yêu cầu Docker và Docker Compose.
+
+```sh
 docker compose up -d --build
 ```
 
-Mở `http://localhost:9999`. Người khác trong cùng mạng dùng địa chỉ IP của máy này với cổng `9999`.
+Mở [http://localhost:9999](http://localhost:9999). Các máy trong cùng mạng truy cập qua IP của máy chạy ứng dụng, cổng `9999`.
 
-Compose dùng project, service và container `snackslist`, image `snackslist:local`. Dữ liệu được gắn từ `./data` vào `/app/data`.
-
-Nếu đã chạy bản cũ, dùng lệnh sau để thay container cũ bằng tên mới. Dữ liệu trong `./data` được giữ nguyên:
-
-```powershell
-docker compose up -d --build --remove-orphans
-```
-
-Dừng trang:
-
-```powershell
+```sh
 docker compose down
 ```
 
-## Chạy bằng Node
+Project, service và container mang tên `snackslist`; image là `snackslist:local`. Thư mục `./data` được gắn vào `/app/data` trong container.
 
-Yêu cầu Node.js 22.12 trở lên.
+### Node.js
 
-```powershell
+Dùng Node.js 22.13+ thuộc nhánh 22 hoặc Node.js 24+.
+
+```sh
 npm ci
-```
-
-```powershell
 npm start
 ```
 
-Trang chạy ở `http://localhost:5173`. Muốn đổi cổng thì đặt biến `PORT` trước khi chạy.
+Mở [http://localhost:5173](http://localhost:5173). Có thể đặt biến môi trường `HOST` và `PORT` trước khi chạy; mặc định là `0.0.0.0` và `5173`.
 
-## Các trang
+## Sử dụng
 
-Ba trang không có nút chuyển qua lại, hãy mở bằng địa chỉ. Ví dụ với tháng 12/2026:
+Mở trực tiếp từng trang theo tháng. Ví dụ với tháng 12/2026:
 
-- `/shopping/2026/12`: chọn tên, dán link và quản lý giỏ cá nhân.
-- `/summary/2026/12`: danh sách gom theo khu vực cho người đi mua, xuất Excel, đồng bộ giá.
-- `/settings/2026/12`: thành viên, ngân sách và chốt danh sách.
+| Trang    | Đường dẫn           | Chức năng                                                              |
+| -------- | ------------------- | ---------------------------------------------------------------------- |
+| Cài đặt  | `/settings/2026/12` | Nhập thành viên, đặt ngân sách chung hoặc riêng và chốt danh sách.     |
+| Giỏ hàng | `/shopping/2026/12` | Chọn thành viên, dán link sản phẩm, chỉnh số lượng và lưu giỏ.         |
+| Mua hàng | `/summary/2026/12`  | Gom sản phẩm theo khu vực, đồng bộ giá, đánh dấu đã mua và xuất Excel. |
 
-## Dữ liệu
+1. Cấu hình thành viên và ngân sách của tháng ở trang **Cài đặt**. Ngân sách mặc định là **200.000 đ/người**.
+2. Thành viên thêm sản phẩm ở trang **Giỏ hàng**, hoặc sao chép giỏ tháng trước. Bấm **Lưu** để xác nhận các thay đổi.
+3. Chốt danh sách ở trang **Cài đặt** khi đã gom đủ nhu cầu.
+4. Người đi mua dùng trang **Mua hàng**; thành viên đánh dấu **Đã lấy** ở giỏ cá nhân khi nhận hàng.
 
-Mọi thứ nằm trong `data/list.json`. Sao lưu bằng cách chép file này. Nếu file bị hỏng, trang dừng lại và báo lỗi thay vì ghi đè.
+Giỏ đã lưu và trạng thái mua, nhận được cập nhật giữa các trình duyệt qua SSE. Khi danh sách đã chốt, ứng dụng dừng thêm, sửa và xóa sản phẩm.
 
-## Cần biết
+## Dữ liệu và phạm vi sử dụng
 
-- Trang không có đăng nhập. Ai mở được trang đều sửa được giỏ hàng và cài đặt.
-- Ngân sách mặc định là 200.000 đ mỗi người.
-- Chỉ nhận link `lottemart.vn` có đường dẫn `/product/`.
-- Đồng bộ giá chỉ xóa món khi LOTTE báo hết hàng hoặc ngừng bán. Không đọc được giá thì món vẫn được giữ và trang báo lỗi.
-- LOTTE chặn máy chủ Cloudflare đọc trang sản phẩm (thử ngày 26/12/2026), nên trang này không chạy được trên Cloudflare Workers.
-- Giao diện dùng các component shadcn/ui trên Radix, theme neutral và phông hệ thống.
+- Dữ liệu được lưu trong `data/list.json`. Sao lưu bằng cách chép file này; ứng dụng báo lỗi nếu file bị hỏng thay vì ghi đè.
+- Ứng dụng không có đăng nhập hoặc phân quyền. Ai truy cập được đều có thể sửa giỏ và cài đặt; phù hợp với mạng nội bộ tin cậy.
+- Chỉ hỗ trợ link `lottemart.vn` có đường dẫn `/product/`. Việc lấy thông tin và đồng bộ giá cần máy chủ truy cập được LOTTE Mart.
+- Đồng bộ giá chỉ xóa sản phẩm khi LOTTE xác nhận hết hàng hoặc ngừng bán. Nếu không đọc được giá, sản phẩm được giữ lại và ứng dụng báo lỗi.
 
-## Cấu trúc và quy ước
+## Phát triển
 
-- `src/pages/`: bố cục và luồng hiển thị của ba trang.
-- `src/hooks/use-shopping-cart.js`: giỏ nháp, lưu giỏ, đồng bộ SSE và xử lý chốt danh sách.
-- `src/components/ui/`: các component giao diện dùng chung; `src/components/shopping-cart.jsx` chứa phần hiển thị giỏ.
-- `server/`: HTTP/API, nghiệp vụ theo tháng, đọc sản phẩm LOTTE và lưu dữ liệu.
-- JavaScript dùng ES modules; component viết PascalCase, hook bắt đầu bằng `use`, biến/hàm viết camelCase.
-- Import được ESLint sắp xếp; Prettier thống nhất dấu nháy đơn, dấu chấm phẩy, thụt lề 2 khoảng trắng và xuống dòng LF.
-- Comment viết bằng tiếng Anh, giải thích lý do hoặc ràng buộc; nội dung giao diện viết bằng tiếng Việt.
-- Màu giao diện lấy từ token trong `src/styles.css`. Dùng `Button` và lớp `control` cho các trigger để căn giữa chữ/icon; không bù vị trí theo từng nhãn. Nút chính giữ vùng bấm 44px trên mobile.
-- `npm run dev` hiện chạy build rồi khởi động Node, chưa có HMR. Sau khi sửa frontend, chạy `npm run build` và tải lại trang; sau khi sửa backend, khởi động lại process Node.
+Frontend dùng React, Tailwind CSS và các component shadcn/ui trên Radix; Vite tạo bản build trong `dist/`. Backend dùng HTTP server của Node.js và lưu dữ liệu JSON.
 
-## Kiểm tra
+| Thư mục           | Nội dung                                                       |
+| ----------------- | -------------------------------------------------------------- |
+| `src/pages/`      | Ba trang giỏ hàng, mua hàng và cài đặt.                        |
+| `src/components/` | Component giao diện; các primitive dùng chung nằm trong `ui/`. |
+| `src/hooks/`      | Logic giỏ nháp, lưu giỏ và đồng bộ trạng thái.                 |
+| `src/lib/`        | API client, xử lý tháng và dữ liệu sản phẩm.                   |
+| `server/`         | HTTP/API, nghiệp vụ theo tháng, đọc sản phẩm và xuất Excel.    |
+| `test/`           | Kiểm thử nghiệp vụ và API.                                     |
 
-```powershell
+`npm start` tự build frontend trước khi chạy server. `npm run dev` chạy cùng luồng này, chưa có HMR. Khi sửa frontend, chạy `npm run build` rồi tải lại trang; khi sửa backend, khởi động lại process Node.
+
+### Kiểm tra mã nguồn
+
+```sh
 npm run check
 ```
 
-Lệnh này chạy ESLint, Prettier, Knip (file/export/dependency không dùng), Vitest và build production. Có thể chạy riêng `npm run lint`, `npm run format:check`, `npm run check:unused`, `npm test` hoặc `npm run build`. Dùng `npm run format` để định dạng mã nguồn.
+| Lệnh                   | Chức năng                                                      |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run lint`         | Kiểm tra JavaScript, React Hooks và thứ tự import bằng ESLint. |
+| `npm run format`       | Định dạng mã nguồn bằng Prettier.                              |
+| `npm run format:check` | Kiểm tra định dạng.                                            |
+| `npm run check:unused` | Tìm file, export và dependency không dùng bằng Knip.           |
+| `npm test`             | Chạy Vitest.                                                   |
+| `npm run build`        | Build frontend.                                                |
+| `npm run check`        | Chạy lint, kiểm tra định dạng, unused, test và build.          |
+
+### Quy ước
+
+- Dùng ES modules; component viết PascalCase, hook bắt đầu bằng `use`, biến và hàm viết camelCase.
+- ESLint sắp xếp import; Prettier thống nhất dấu nháy đơn, dấu chấm phẩy, thụt lề 2 khoảng trắng và xuống dòng LF.
+- Comment viết bằng tiếng Anh để giải thích lý do hoặc ràng buộc; nội dung giao diện viết bằng tiếng Việt.
+- Màu giao diện lấy từ token trong `src/styles.css`. Dùng `Button` và lớp `control` để căn giữa chữ, icon trong nút và trigger; không bù vị trí theo từng nhãn. Giữ vùng bấm 44px cho nút thao tác trên mobile.
