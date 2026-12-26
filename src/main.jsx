@@ -24,7 +24,7 @@ const pages = {
 
 const route = getRoute();
 const api = createPeriodApi(route);
-const container = 'mx-auto w-full max-w-[112.5rem] px-4 sm:px-8 xl:px-12';
+const container = 'mx-auto w-full max-w-[102rem] px-4 sm:px-8 xl:px-12';
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
