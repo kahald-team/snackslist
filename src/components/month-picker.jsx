@@ -35,9 +35,9 @@ export function MonthPicker({ year, month, onSelect }) {
   return <Popover open={open} onOpenChange={toggle}>
     <PopoverTrigger asChild>
       <Button type="button" variant="outline" aria-label={'Chọn tháng, ' + label}
-        className="ml-auto h-11 gap-2 border-input bg-background px-2.5 data-[state=open]:border-ring sm:h-9">
+        className="h-11 gap-2 border-primary/25 bg-card px-2.5 data-[state=open]:border-ring sm:h-9">
         <CalendarDays className="size-4 text-muted-foreground" aria-hidden="true" />
-        <span className="tabular-nums">{label}</span>
+        <span className="tabular-nums"><span className="hidden sm:inline">Tháng </span>{label.replace('Tháng ', '')}</span>
         <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden="true" />
       </Button>
     </PopoverTrigger>

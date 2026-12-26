@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { EmptyState, ProductImage, SectionHeading } from '@/components/shared';
-import { totalCost } from '@/lib/period';
+import { EmptyState, Panel, ProductImage, SectionHeading } from '@/components/shared';
+import { forEachLinkBatch, totalCost } from '@/lib/period';
 import { formatMoney, getCategoryGroups } from '@/lib/products';
 
 export function SummaryPage({ period, setPeriod, api }) {
   const [busy, setBusy] = useState('');
+  const [progress, setProgress] = useState('');
   const active = useRef(false);
   const version = useRef(0);
   const backfillStarted = useRef(false);
@@ -29,7 +30,9 @@ export function SummaryPage({ period, setPeriod, api }) {
       if (!backfillStarted.current && next.items.some((item) => !item.category || item.category === 'Khác')) {
         backfillStarted.current = true;
         await perform('categories', async () => {
-          setPeriod(await api.period('/categories', { method: 'POST' }));
+          await forEachLinkBatch(next.items.filter((item) => !item.category || item.category === 'Khác'), async (urls) => {
+            setPeriod(await api.period('/categories', { method: 'POST', body: { urls } }));
+          });
         });
       }
     } catch {
@@ -38,14 +41,7 @@ export function SummaryPage({ period, setPeriod, api }) {
   });
 
   useEffect(() => {
-    const source = new EventSource(api.path('/events'));
-    source.addEventListener('ready', () => { void refresh(); });
-    source.addEventListener('period-change', () => { void refresh(); });
-    const timer = window.setInterval(() => { void refresh(); }, 15000);
-    return () => {
-      source.close();
-      window.clearInterval(timer);
-    };
+    return api.watch(() => { void refresh(); });
   }, [api]);
 
   async function perform(name, action) {
@@ -65,13 +61,23 @@ export function SummaryPage({ period, setPeriod, api }) {
 
   function syncProducts() {
     void perform('sync', async () => {
-      const result = await api.period('/sync', { method: 'POST' });
-      setPeriod(result.period);
+      let updated = 0;
+      let removed = 0;
+      let failed = 0;
+      setProgress('');
+      await forEachLinkBatch(period.items, async (urls, done, total) => {
+        const result = await api.period('/sync', { method: 'POST', body: { urls } });
+        setPeriod(result.period);
+        setProgress(done + '/' + total);
+        updated += result.priceUpdates.length;
+        removed += result.removedItems.length;
+        failed += result.errors.length;
+      });
       const changes = [];
-      if (result.priceUpdates?.length) changes.push(result.priceUpdates.length + ' lượt cập nhật giá');
-      if (result.removedItems?.length) changes.push(result.removedItems.length + ' món hết hàng đã xóa');
+      if (updated) changes.push(updated + ' lượt cập nhật giá');
+      if (removed) changes.push(removed + ' món hết hàng đã xóa');
       const message = changes.length ? changes.join(' · ') : 'Không có thay đổi về giá hoặc tồn kho';
-      if (result.errors?.length) toast.warning(message + ' · ' + result.errors.length + ' lỗi');
+      if (failed) toast.warning(message + ' · ' + failed + ' món chưa đọc được giá, vẫn giữ trong giỏ');
       else toast.success(message);
     });
   }
@@ -84,33 +90,33 @@ export function SummaryPage({ period, setPeriod, api }) {
     });
   }
 
-  return <div className="grid gap-6 sm:gap-8">
-    <dl className="grid grid-cols-3 divide-x border-b pb-5 sm:pb-6" aria-label="Tổng hợp mua hàng">
+  return <div className="grid gap-5 lg:gap-6">
+    <Panel as="dl" className="grid grid-cols-2 gap-y-4 sm:grid-cols-3 sm:divide-x" aria-label="Tổng hợp mua hàng">
       <Metric label="Mặt hàng" value={productCount} />
       <Metric label="Đã mua đủ" value={pickedCount + ' / ' + productCount} />
       <Metric label="Tổng dự kiến" value={formatMoney(totalCost(period.items))} />
-    </dl>
-    <section className="grid gap-4">
+    </Panel>
+    <Panel className="grid gap-4">
       <SectionHeading title="Khu vực lấy hàng" action={<div className="flex flex-wrap gap-2">
         <Button className="h-11" variant="outline" asChild>
           <a href={api.path('/export')} download>Xuất Excel</a>
         </Button>
-        <Button className="h-11" type="button" disabled={Boolean(busy)} onClick={syncProducts}>
+        <Button className="h-11" type="button" disabled={Boolean(busy) || !period.items.length} onClick={syncProducts}>
           {busy === 'sync' && <LoaderCircle className="motion-safe:animate-spin" aria-hidden="true" />}
-          {busy === 'sync' ? 'Đang đồng bộ…' : 'Đồng bộ giá'}
+          {busy === 'sync' ? 'Đang đồng bộ ' + progress + '…' : 'Đồng bộ giá'}
         </Button>
       </div>} />
       {groups.length ? <ul className="divide-y border-y">
         {groups.map((group) => <li key={group.key}><Category group={group} busy={Boolean(busy)} onPicked={togglePicked} /></li>)}
       </ul> : <EmptyState title="Chưa có sản phẩm để mua" description="Sản phẩm xuất hiện sau khi thành viên lưu giỏ hàng." />}
-    </section>
+    </Panel>
   </div>;
 }
 
 function Metric({ label, value }) {
-  return <div className="min-w-0 px-3 first:pl-0 last:pr-0 sm:px-6">
+  return <div className="min-w-0 last:col-span-2 sm:px-6 sm:first:pl-0 sm:last:col-span-1 sm:last:pr-0">
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className="mt-1 text-lg font-semibold wrap-anywhere tracking-tight tabular-nums sm:text-[1.5rem]">{value}</dd>
+    <dd className="mt-1 text-2xl font-bold wrap-anywhere tracking-tight tabular-nums">{value}</dd>
   </div>;
 }
 
@@ -129,7 +135,7 @@ function Category({ group, busy, onPicked }) {
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
     </DialogTrigger>
-    <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-lg shadow-none sm:max-w-xl">
+    <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-xl bg-card sm:max-w-xl">
       <DialogHeader className="pr-7">
         <DialogTitle>{group.name}</DialogTitle>
         <DialogDescription>{group.picked}/{count} mặt hàng đã mua · {formatMoney(total)}</DialogDescription>

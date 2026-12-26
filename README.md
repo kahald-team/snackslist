@@ -1,76 +1,79 @@
-# Lotte Team Cart
+# Snacks List
 
-Trang web nội bộ để team paste link sản phẩm Lotte Mart, gom danh sách mua theo từng tháng và theo dõi trạng thái lấy hàng.
+Trang nội bộ để team dán link sản phẩm LOTTE Mart, gom danh sách mua theo từng tháng và theo dõi việc lấy hàng. Trang chạy trên Cloudflare Workers, dữ liệu mỗi tháng nằm trong một Durable Object riêng.
 
-## Chạy bằng Docker
+## Chạy ở máy
 
-```powershell
-docker compose up --build
-```
-
-App chạy tại:
-
-```text
-http://localhost:9999
-```
-
-Dữ liệu runtime được lưu ở `./data/list.json` thông qua volume `./data:/app/data`, nên rebuild container không làm mất dữ liệu.
-
-Nếu vừa cập nhật Dockerfile, rebuild lại image:
-
-```powershell
-docker compose down
-docker compose up -d --build
-```
-
-Chạy nền:
-
-```powershell
-docker compose up -d --build
-```
-
-Dừng app:
-
-```powershell
-docker compose down
-```
-
-## Chạy local bằng Node
-
-Yêu cầu Node.js 20.19+ (nhánh 20) hoặc 22.12+.
+Yêu cầu Node.js 22.12 trở lên.
 
 ```powershell
 npm ci
-npm start
+npm run dev
 ```
 
-`npm start` build giao diện React và shadcn/ui bằng Vite trước khi chạy máy chủ. Có thể build riêng bằng `npm run build`.
+Mở `http://127.0.0.1:8787`. Khi chạy ở máy, trang tự dùng tài khoản giả `local@example.com`. Dữ liệu thử nằm trong `.wrangler/`, tách hẳn khỏi bản trên mạng.
 
-Mặc định server chạy ở `http://localhost:5173` khi chạy trực tiếp bằng Node. Người khác trong cùng mạng có thể mở địa chỉ LAN mà server in ra trong terminal.
+## Các trang
 
-Nếu port `5173` đang bận:
+Ví dụ với tháng 12/2026:
 
-```powershell
-$env:PORT=5174
-npm start
-```
-
-## Các trang chính
-
-Ví dụ với tháng 05/2026:
-
-- `http://localhost:9999/settings/2026/05`: cài đặt budget, danh sách thành viên và khóa shopping.
-- `http://localhost:9999/shopping/2026/05`: thành viên chọn tên, paste link Lotte Mart và quản lý giỏ cá nhân.
-- `http://localhost:9999/summary/2026/05`: người đi mua xem danh sách được gom theo sản phẩm và đánh dấu phần hàng của từng người.
-
-## Dữ liệu
-
-- Dữ liệu được lưu tại `data/list.json`, tách theo tháng dạng `YYYY-MM`.
-- Budget mặc định là `200000` VND mỗi người.
-- App chỉ nhận link thuộc domain `lottemart.vn` và có đường dẫn `/product/`.
+- `/settings/2026/12`: thành viên, ngân sách và chốt danh sách.
+- `/shopping/2026/12`: chọn tên, dán link và quản lý giỏ cá nhân.
+- `/summary/2026/12`: danh sách gom theo khu vực cho người đi mua, xuất Excel, đồng bộ giá.
 
 ## Kiểm tra
 
 ```powershell
-node --test
+npm test
 ```
+
+```powershell
+npm run check
+```
+
+Lệnh thứ hai build giao diện và thử đóng gói, không đưa gì lên mạng.
+
+## Đưa lên Cloudflare
+
+```powershell
+npx wrangler login
+```
+
+```powershell
+npm run deploy
+```
+
+Lần đầu deploy, bật đăng nhập ngay sau đó:
+
+1. Vào Cloudflare dashboard, mở **Workers & Pages**, chọn `snackslist`.
+2. Mở tab **Access**, chọn **Protect this Worker behind Access**.
+3. Chọn **All traffic**.
+4. Ở **Authentication policy**, chỉ cho phép tên miền email hoặc các email của team.
+5. Chọn **Apply Access**.
+6. Mở trang trong cửa sổ ẩn danh. Phải thấy màn hình đăng nhập của Cloudflare.
+
+Khi chưa bật Access, API trả lỗi 403 nên không ai đọc hay sửa được dữ liệu.
+
+Access chỉ quyết định ai vào được trang. Người đã đăng nhập vẫn chọn được tên và sửa giỏ của người khác.
+
+## Quay lại bản trước
+
+```powershell
+npx wrangler rollback
+```
+
+Lệnh này đổi lại mã nguồn, không hoàn tác dữ liệu giỏ hàng.
+
+Bản Node/Docker cũ nằm trong commit đầu tiên của kho này. Để lấy ra một thư mục riêng:
+
+```powershell
+git worktree add ../snackslist-docker 283d1ad
+```
+
+## Cần biết
+
+- Ngân sách mặc định là 200.000 đ mỗi người.
+- Chỉ nhận link `lottemart.vn` có đường dẫn `/product/`.
+- Đồng bộ giá chỉ xóa món khi LOTTE báo hết hàng hoặc ngừng bán. Không đọc được giá thì món vẫn được giữ và trang báo lỗi.
+- Đồng bộ giá đọc 4 link mỗi lượt để nằm trong hạn mức gói miễn phí, nên giữ trang mở tới khi chạy xong.
+- Phông Be Vietnam Pro dùng giấy phép OFL, xem `src/assets/fonts/OFL.txt`.

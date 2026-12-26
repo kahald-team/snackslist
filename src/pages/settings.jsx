@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { SectionHeading } from '@/components/shared';
+import { Panel, SectionHeading } from '@/components/shared';
 
 function formValues(period) {
   const special = new Set(period.specialBudgetMemberIds);
@@ -41,15 +41,15 @@ export function SettingsPage({ period, setPeriod, api }) {
     }
   }
 
-  return <form onSubmit={save} aria-busy={saving} className="grid gap-7 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-9">
-    <section className="grid min-w-0 content-start gap-4 md:border-r md:pr-9">
-      <h2><Label htmlFor="members" className="text-base font-semibold tracking-tight">Danh sách thành viên</Label></h2>
+  return <form onSubmit={save} aria-busy={saving} className="grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-6">
+    <Panel className="grid min-w-0 content-start gap-4">
+      <h2><Label htmlFor="members" className="text-lg font-bold tracking-tight">Danh sách thành viên</Label></h2>
       <div className="grid gap-2">
         <Textarea id="members" className="min-h-44 resize-y md:min-h-64" placeholder="Mỗi người một dòng" aria-describedby="member-help" value={values.membersText} onChange={(event) => change('membersText', event.target.value)} disabled={saving} required />
         <p id="member-help" className="text-sm text-muted-foreground">Nhập mỗi người trên một dòng.</p>
       </div>
-    </section>
-    <section className="grid min-w-0 content-start gap-4 border-t pt-6 md:border-t-0 md:pt-0">
+    </Panel>
+    <Panel className="grid min-w-0 content-start gap-4">
       <SectionHeading title="Ngân sách" />
       <BudgetInput id="monthly-budget" label="Ngân sách mỗi người" value={values.monthlyBudget} onChange={(value) => change('monthlyBudget', value)} disabled={saving} />
       <fieldset className="grid min-w-0 gap-3.5">
@@ -60,8 +60,8 @@ export function SettingsPage({ period, setPeriod, api }) {
           <Textarea id="special-members" rows={3} placeholder="Mỗi người một dòng" value={values.specialMembersText} onChange={(event) => change('specialMembersText', event.target.value)} disabled={saving} />
         </div>
       </fieldset>
-    </section>
-    <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-t pt-5 md:col-span-2">
+    </Panel>
+    <Panel as="div" className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 md:col-span-2">
       <div className="flex min-h-11 items-center gap-4">
         <div className="min-w-0 flex-1">
           <Label htmlFor="shopping-locked" className="cursor-pointer font-semibold">Chốt danh sách</Label>
@@ -70,7 +70,7 @@ export function SettingsPage({ period, setPeriod, api }) {
         <Switch id="shopping-locked" aria-describedby="lock-help" className="relative before:absolute before:inset-[-14px] before:content-['']" checked={values.shoppingLocked} onCheckedChange={(value) => change('shoppingLocked', value)} disabled={saving} />
       </div>
       <Button className="h-11 w-full sm:w-auto" type="submit" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu cài đặt'}</Button>
-    </div>
+    </Panel>
   </form>;
 }
 

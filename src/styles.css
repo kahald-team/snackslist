@@ -1,8 +1,24 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+@custom-variant dark (&:is(.dark *));
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("./assets/fonts/BeVietnamPro-Regular.ttf") format("truetype");
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("./assets/fonts/BeVietnamPro-ExtraBold.ttf") format("truetype");
+  font-weight: 600 900;
+  font-display: swap;
+}
+
 @theme inline {
-  --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -24,37 +40,136 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
   --shadow-xs: none;
-  --shadow-sm: none;
+  --shadow-sm: 0 2px 4px #00000006;
 }
 
+/* Colors follow the Kahald website tokens (kahald/src/styles.css). */
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
-  --background: #ffffff;
-  --foreground: #1d211e;
+  --radius: 0.75rem;
+  --background: #f8f9fb;
+  --foreground: #202329;
   --card: #ffffff;
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary: #272e29;
+  --primary: #4a6c1c;
   --primary-foreground: #ffffff;
-  --secondary: #f2f4f2;
-  --secondary-foreground: #364039;
-  --muted: #f5f6f5;
-  --muted-foreground: #59615b;
-  --accent: #eaf1eb;
-  --accent-foreground: #355140;
-  --destructive: #a92b35;
-  --border: #e3e6e3;
-  --input: #cbd1cc;
-  --ring: #566c5c;
+  --secondary: #eceef2;
+  --secondary-foreground: #202329;
+  --muted: #f0f2f5;
+  --muted-foreground: #5f6772;
+  --accent: #edf4e0;
+  --accent-foreground: #426118;
+  --destructive: #b3303a;
+  --border: #e0e4e9;
+  --input: #cdd3da;
+  --ring: #4a6c1c;
+  --scroll-thumb: #7ca844;
+  --scroll-thumb-hover: #608b2e;
+  --hero-grid: #607d2c0c;
+  --hero-ring: #688b3220;
+  --hero-gradient:
+    radial-gradient(ellipse at 50% 36%, #b9d97755, transparent 58%),
+    radial-gradient(ellipse at 85% 70%, #d0df9a40, transparent 55%),
+    linear-gradient(130deg, #f5f8ef 0%, #e8f0da 52%, #f1f6e9 100%);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #101113;
+  --foreground: #eceef0;
+  --card: #191b1e;
+  --primary: #cefa73;
+  --primary-foreground: #182211;
+  --secondary: #24272b;
+  --secondary-foreground: #eceef0;
+  --muted: #22252a;
+  --muted-foreground: #9aa0a9;
+  --accent: #2b3320;
+  --accent-foreground: #cefa73;
+  --destructive: #f0868d;
+  --border: #2a2d32;
+  --input: #3a3f46;
+  --ring: #cefa73;
+  --scroll-thumb: #9cc75a;
+  --scroll-thumb-hover: #b9e775;
+  --hero-grid: #d2e7a80b;
+  --hero-ring: #bfd68f19;
+  --hero-gradient:
+    radial-gradient(ellipse at 50% 37%, #96be4936, transparent 58%),
+    radial-gradient(ellipse at 83% 68%, #607a3029, transparent 55%),
+    linear-gradient(130deg, #192117 0%, #28351e 52%, #1b2419 100%);
 }
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  body { @apply min-h-screen bg-background font-sans text-foreground antialiased; }
+  html { scrollbar-gutter: stable; }
+  body { @apply min-h-dvh bg-background font-sans text-foreground antialiased; }
+  #root { @apply flex min-h-dvh flex-col; }
   :where(button, select, input[type='month']):not(:disabled) { cursor: pointer; }
+}
+
+/* Thin green scrollbars. Browsers without the WebKit selectors use the standard properties. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+}
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+
+/* The sticky header and the title band share one seamless gradient canvas. */
+.site-header,
+.page-hero {
+  --header-height: 4rem;
+  --hero-canvas: 24rem;
+  background-image: var(--hero-gradient);
+  background-size: 100% var(--hero-canvas);
+  background-repeat: no-repeat;
+}
+
+.site-header { background-color: var(--background); }
+
+.page-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background-position: center calc(-1 * var(--header-height));
+}
+
+.page-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--hero-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--hero-grid) 1px, transparent 1px);
+  background-size: 66px 66px;
+}
+
+.page-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 50%;
+  left: 78%;
+  width: 22rem;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--hero-ring);
+  border-radius: 50%;
+  outline: 1px solid var(--hero-ring);
+  outline-offset: 60px;
+}
+
+@media (min-width: 40rem) {
+  .site-header,
+  .page-hero { --header-height: 5.25rem; --hero-canvas: 17rem; }
 }
 
 .product-focus {

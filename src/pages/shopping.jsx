@@ -7,10 +7,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { EmptyState, ProductImage, SectionHeading } from '@/components/shared';
+import { EmptyState, Panel, ProductImage, SectionHeading } from '@/components/shared';
 import { MemberPicker } from '@/components/member-picker';
 import { formatMoney, formatSavedAt, normalizeForSearch, normalizeProductKey } from '@/lib/products';
 import { totalCost } from '@/lib/period';
+import { cn } from '@/lib/utils';
 
 let draftSequence = 0;
 
@@ -127,9 +128,7 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
   });
 
   useEffect(() => {
-    const source = new EventSource(api.path('/events'));
-    source.addEventListener('ready', () => refresh());
-    source.addEventListener('period-change', () => refresh());
+    const stopWatching = api.watch(() => refresh());
     const warnUnsaved = (event) => {
       if (!draftsRef.current.size) return;
       event.preventDefault();
@@ -137,7 +136,7 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
     };
     window.addEventListener('beforeunload', warnUnsaved);
     return () => {
-      source.close();
+      stopWatching();
       window.removeEventListener('beforeunload', warnUnsaved);
     };
   }, [api]);
@@ -242,8 +241,8 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
     });
   }
 
-  return <div className="grid items-start gap-7 md:grid-cols-[15rem_minmax(0,1fr)] md:gap-7 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-9">
-    <aside className="grid gap-6 border-b pb-6 md:border-r md:border-b-0 md:pr-6 lg:pr-8">
+  return <div className="grid items-start gap-5 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-6">
+    <Panel as="aside" className="grid gap-6 md:sticky md:top-27">
       <section className="grid gap-4">
         <SectionHeading title={locked ? 'Chọn giỏ hàng' : 'Thêm sản phẩm'} />
         <form className="grid gap-4" onSubmit={addProduct} aria-busy={busy}>
@@ -267,8 +266,8 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
         selectMember(item.memberId);
         setTarget(item.id);
       }} />}
-    </aside>
-    <section className="grid min-w-0 gap-5 sm:gap-6">
+    </Panel>
+    <Panel className="grid min-w-0 gap-5 sm:gap-6">
       <SectionHeading
         title={member ? 'Giỏ của ' + member.name : 'Giỏ cá nhân'}
         description={member && (dirty ? 'Có thay đổi chưa lưu' : formatSavedAt(member.cartSavedAt))}
@@ -281,7 +280,7 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
           onQuantity={changeQuantity} onRemove={removeItem} onDelivered={markDelivered} />)}
       </ul> : <EmptyState title={member ? 'Giỏ đang trống' : 'Bạn chưa chọn thành viên'}
         description={member ? (locked ? 'Giỏ này chưa có sản phẩm đã lưu.' : 'Thêm link LOTTE Mart hoặc sao chép từ tháng trước.') : 'Chọn tên ở mục Thành viên để mở giỏ cá nhân.'} />}
-    </section>
+    </Panel>
   </div>;
 }
 
@@ -292,11 +291,11 @@ function Budget({ items, budget }) {
     <div className="flex flex-wrap items-end justify-between gap-2">
       <div>
         <p className="text-sm text-muted-foreground">Chi tiêu dự kiến</p>
-        <p className="mt-1 text-lg font-semibold tracking-tight tabular-nums">{formatMoney(total)}</p>
+        <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{formatMoney(total)}</p>
       </div>
       <p className="text-sm text-muted-foreground">Ngân sách <strong className="ml-1 font-medium text-foreground tabular-nums">{formatMoney(budget)}</strong></p>
     </div>
-    <Progress value={progress} aria-label="Tỷ lệ sử dụng ngân sách" className="h-1 bg-muted" />
+    <Progress value={progress} aria-label="Tỷ lệ sử dụng ngân sách" className={cn('h-2 bg-muted', total > budget && '[&>[data-slot=progress-indicator]]:bg-destructive')} />
   </div>;
 }
 

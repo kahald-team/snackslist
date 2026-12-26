@@ -35,7 +35,7 @@ export function MemberPicker({ id, members, selected, onSelect, disabled }) {
           event.preventDefault();
           toggle(true);
         }}
-        className={cn('h-11 w-full justify-between border-input bg-background px-3 font-normal data-[state=open]:border-ring', !selected && 'text-muted-foreground')}>
+        className={cn('h-11 w-full justify-between border-input bg-card px-3 font-normal data-[state=open]:border-ring', !selected && 'text-muted-foreground')}>
         <span id={id + '-value'} className="min-w-0 truncate">{triggerText}</span>
         <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </Button>
