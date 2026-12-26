@@ -302,29 +302,31 @@ const cell = 'lg:px-2 lg:py-3 lg:align-middle xl:px-3';
 
 function CartTable({ items, locked, savedById, target, ...actions }) {
   const heading = 'px-2 py-2.5 xl:px-3 font-medium whitespace-nowrap';
-  return <table role="table" aria-label="Danh sách món" className="block w-full text-sm lg:table">
-    <thead role="rowgroup" className="sr-only lg:not-sr-only lg:table-header-group">
-      <tr role="row" className="border-b bg-muted text-left text-xs text-muted-foreground">
-        <th role="columnheader" scope="col" className={cn(heading, 'w-full')}>Sản phẩm</th>
-        <th role="columnheader" scope="col" className={cn(heading, 'hidden text-right xl:table-cell')}>Đơn giá</th>
-        <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Số lượng</th>
-        <th role="columnheader" scope="col" className={cn(heading, 'text-right')}>Thành tiền</th>
-        {locked ? <>
-          <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Trạng thái</th>
-          <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Đã lấy</th>
-        </> : <th role="columnheader" scope="col" className={heading}><span className="sr-only">Xóa</span></th>}
-      </tr>
-    </thead>
-    <tbody role="rowgroup" className="block divide-y border-y lg:table-row-group lg:border-t-0">
-      {items.map((item) => <CartRow key={item.id} item={item} locked={locked}
-        pending={!savedById.has(item.id)} highlighted={target === item.id} {...actions} />)}
-    </tbody>
-  </table>;
+  return <div className="lg:overflow-hidden lg:rounded-lg lg:border">
+    <table role="table" aria-label="Danh sách món" className="block w-full text-sm lg:table">
+      <thead role="rowgroup" className="sr-only lg:not-sr-only lg:table-header-group">
+        <tr role="row" className="border-b bg-muted text-left text-xs text-muted-foreground">
+          <th role="columnheader" scope="col" className={cn(heading, 'w-full')}>Sản phẩm</th>
+          <th role="columnheader" scope="col" className={cn(heading, 'hidden text-right xl:table-cell')}>Đơn giá</th>
+          <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Số lượng</th>
+          <th role="columnheader" scope="col" className={cn(heading, 'text-right')}>Thành tiền</th>
+          {locked ? <>
+            <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Trạng thái</th>
+            <th role="columnheader" scope="col" className={cn(heading, 'text-center')}>Đã lấy</th>
+          </> : <th role="columnheader" scope="col" className={heading}><span className="sr-only">Xóa</span></th>}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="block divide-y border-y lg:table-row-group lg:border-y-0">
+        {items.map((item) => <CartRow key={item.id} item={item} locked={locked}
+          pending={!savedById.has(item.id)} highlighted={target === item.id} {...actions} />)}
+      </tbody>
+    </table>
+  </div>;
 }
 
 function CartRow({ item, locked, busy, pending, highlighted, onQuantity, onRemove, onDelivered }) {
   return <tr role="row" id={'item-' + item.id} tabIndex={-1} className={cn(
-    'grid items-center gap-x-3 gap-y-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring lg:table-row',
+    'grid items-center gap-x-3 gap-y-2 py-3 transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:table-row',
     locked ? 'grid-cols-[auto_auto_1fr_auto]' : 'grid-cols-[auto_1fr_auto]', highlighted && 'product-focus')}>
     <td role="cell" className={cn(cell, 'col-span-full')}>
       <div className="flex min-w-0 items-center gap-3">
