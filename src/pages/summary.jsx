@@ -90,8 +90,8 @@ export function SummaryPage({ period, setPeriod, api }) {
     });
   }
 
-  return <div className="grid gap-5 lg:gap-6">
-    <Panel as="dl" className="grid grid-cols-2 gap-y-4 sm:grid-cols-3 sm:divide-x" aria-label="Tổng hợp mua hàng">
+  return <div className="grid items-start gap-5 lg:gap-6 xl:grid-cols-[24rem_minmax(0,1fr)]">
+    <Panel as="dl" className="grid grid-cols-2 gap-y-4 sm:grid-cols-3 sm:divide-x xl:grid-cols-1 xl:gap-y-0 xl:divide-x-0 xl:divide-y" aria-label="Tổng hợp mua hàng">
       <Metric label="Mặt hàng" value={productCount} />
       <Metric label="Đã mua đủ" value={pickedCount + ' / ' + productCount} />
       <Metric label="Tổng dự kiến" value={formatMoney(totalCost(period.items))} />
@@ -114,7 +114,7 @@ export function SummaryPage({ period, setPeriod, api }) {
 }
 
 function Metric({ label, value }) {
-  return <div className="min-w-0 last:col-span-2 sm:px-6 sm:first:pl-0 sm:last:col-span-1 sm:last:pr-0">
+  return <div className="min-w-0 last:col-span-2 sm:px-6 sm:first:pl-0 sm:last:col-span-1 sm:last:pr-0 xl:px-0 xl:py-5 xl:first:pt-0 xl:last:pb-0">
     <dt className="text-sm text-muted-foreground">{label}</dt>
     <dd className="mt-1 text-2xl font-bold wrap-anywhere tracking-tight tabular-nums">{value}</dd>
   </div>;

@@ -24,7 +24,7 @@ const pages = {
 
 const route = getRoute();
 const api = createPeriodApi(route);
-const container = 'mx-auto w-full max-w-6xl px-4 sm:px-8';
+const container = 'mx-auto w-full max-w-[112.5rem] px-4 sm:px-8 xl:px-12';
 
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -44,8 +44,8 @@ function Header() {
         <span className="text-base font-bold min-[360px]:text-lg tracking-[-0.045em] whitespace-nowrap sm:text-2xl">snackslist<span className="text-[#72b52d]">.</span>swe1</span>
       </a>
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
-        <MonthPicker year={route.year} month={route.month} onSelect={(year, month) => window.location.assign(pathFor(route.view, year, month))} />
         <ThemeToggle />
+        <MonthPicker year={route.year} month={route.month} onSelect={(year, month) => window.location.assign(pathFor(route.view, year, month))} />
       </div>
     </div>
   </header>;
@@ -84,9 +84,11 @@ function App() {
       {period ? <Page route={route} api={api} period={period} setPeriod={setPeriod} /> : <LoadingPage error={error} retry={load} />}
     </main>
     <footer className={container}>
-      <div className="flex items-center justify-between gap-4 border-t py-5 text-xs text-muted-foreground">
-        <span>snackslist.swe1</span>
-        <span>© {new Date().getFullYear()} kahald.com</span>
+      <div className="flex justify-end border-t pt-4.5 pb-8 text-sm font-extrabold tracking-tight">
+        <span className="text-muted-foreground">snackslist<span className="mr-0.5 ml-px">.</span></span>
+        <a href="https://kahald.com" target="_blank" rel="noopener noreferrer" className="rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+          kahald<span className="text-[#72b52d]">.</span>com
+        </a>
       </div>
     </footer>
     <Toaster position="bottom-right" />

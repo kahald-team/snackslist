@@ -241,7 +241,7 @@ export function ShoppingPage({ period, setPeriod, api, route }) {
     });
   }
 
-  return <div className="grid items-start gap-5 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-6">
+  return <div className="grid items-start gap-5 md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[24rem_minmax(0,1fr)]">
     <Panel as="aside" className="grid gap-6 md:sticky md:top-27">
       <section className="grid gap-4">
         <SectionHeading title={locked ? 'Chọn giỏ hàng' : 'Thêm sản phẩm'} />
