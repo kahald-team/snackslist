@@ -2,6 +2,8 @@
 
 Trang nội bộ để team dán link sản phẩm LOTTE Mart, gom danh sách mua theo từng tháng và theo dõi việc lấy hàng.
 
+Tên hiển thị là **Snack Time**; tên repository, package và tài nguyên Docker là `snackslist`.
+
 ## Chạy bằng Docker
 
 ```powershell
@@ -9,6 +11,14 @@ docker compose up -d --build
 ```
 
 Mở `http://localhost:9999`. Người khác trong cùng mạng dùng địa chỉ IP của máy này với cổng `9999`.
+
+Compose dùng project, service và container `snackslist`, image `snackslist:local`. Dữ liệu được gắn từ `./data` vào `/app/data`.
+
+Nếu đã chạy bản cũ, dùng lệnh sau để thay container cũ bằng tên mới. Dữ liệu trong `./data` được giữ nguyên:
+
+```powershell
+docker compose up -d --build --remove-orphans
+```
 
 Dừng trang:
 

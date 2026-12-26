@@ -125,7 +125,7 @@ function App() {
       </main>
       <footer className={container}>
         <div className="flex items-center justify-between border-t py-5 text-xs text-muted-foreground">
-          <span>Snackslist · SWE1</span>
+          <span>Snack Time · SWE1</span>
           <a
             href="https://kahald.com"
             target="_blank"

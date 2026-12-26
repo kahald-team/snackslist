@@ -1,7 +1,10 @@
+name: snackslist
+
 services:
-  lotte-team-cart:
+  snackslist:
     build: .
-    container_name: lotte-team-cart
+    image: snackslist:local
+    container_name: snackslist
     ports:
       - '9999:9999'
     environment:
