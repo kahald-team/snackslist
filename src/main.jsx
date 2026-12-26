@@ -12,8 +12,8 @@ import { SettingsPage } from '@/pages/settings';
 import { SummaryPage } from '@/pages/summary';
 import { createPeriodApi, getRoute, pathFor } from '@/lib/period';
 import { cn } from '@/lib/utils';
-import logoDark from '@/assets/brand/kahald-symbol-color-dark.svg';
-import logoLight from '@/assets/brand/kahald-symbol-color-light.svg';
+import logoDark from '@/assets/brand/snackslist-symbol-dark.svg';
+import logoLight from '@/assets/brand/snackslist-symbol-light.svg';
 import './styles.css';
 
 const pages = {
@@ -35,31 +35,14 @@ function ThemeToggle() {
   </Button>;
 }
 
-function Navigation({ className }) {
-  return <nav className={cn('items-center gap-1', className)} aria-label="Trang chính">
-    {Object.entries(pages).map(([view, { label }]) => <a
-      key={view}
-      href={pathFor(view, route.year, route.month)}
-      aria-current={route.view === view ? 'page' : undefined}
-      className={cn('flex min-h-11 items-center rounded-md border border-transparent px-3 text-sm whitespace-nowrap transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9',
-        route.view === view ? 'border-primary text-accent-foreground hover:border-primary' : 'text-foreground')}
-    >
-      {label}
-    </a>)}
-  </nav>;
-}
-
 function Header() {
-  const showNavigation = route.view !== 'shopping';
   return <header className="site-header sticky top-0 z-30 border-b border-primary/15">
     <div className={cn(container, 'flex h-16 items-center gap-2 sm:h-21 sm:gap-6')}>
       <a href={pathFor('shopping', route.year, route.month)} className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
         <img src={logoLight} alt="" className="h-10 w-auto sm:h-11 dark:hidden" />
         <img src={logoDark} alt="" className="hidden h-10 w-auto sm:h-11 dark:block" />
-        <span className="text-lg font-bold tracking-[-0.045em] whitespace-nowrap sm:text-2xl">snacks list<span className="text-[#72b52d]">.</span></span>
-        <span className="ml-1 hidden rounded-full border border-primary/25 px-2 py-0.5 text-xs text-accent-foreground sm:inline">SWE1</span>
+        <span className="text-base font-bold min-[360px]:text-lg tracking-[-0.045em] whitespace-nowrap sm:text-2xl">snackslist<span className="text-[#72b52d]">.</span>swe1</span>
       </a>
-      {showNavigation && <Navigation className="hidden sm:flex" />}
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <MonthPicker year={route.year} month={route.month} onSelect={(year, month) => window.location.assign(pathFor(route.view, year, month))} />
         <ThemeToggle />
@@ -95,7 +78,6 @@ function App() {
           </p>
         </div>
         {period?.shoppingLocked && <Badge className="px-3 py-1">Danh sách đã chốt</Badge>}
-        {route.view !== 'shopping' && <Navigation className="flex w-full sm:hidden" />}
       </div>
     </div>
     <main className={cn(container, 'flex-1 py-6 sm:py-9')}>
@@ -103,8 +85,8 @@ function App() {
     </main>
     <footer className={container}>
       <div className="flex items-center justify-between gap-4 border-t py-5 text-xs text-muted-foreground">
-        <span>Snacks List · SWE1</span>
-        <span>© {new Date().getFullYear()} Kahald</span>
+        <span>snackslist.swe1</span>
+        <span>© {new Date().getFullYear()} kahald.com</span>
       </div>
     </footer>
     <Toaster position="bottom-right" />

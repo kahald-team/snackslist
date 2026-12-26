@@ -1,9 +1,14 @@
-import { env } from 'cloudflare:workers';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import worker from '../worker/index.js';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { createApp, createServer } from '../server/app.js';
 
 const ORIGIN = 'https://snacks.test';
-const signedIn = { access: { aud: 'test' } };
+const folder = mkdtempSync(join(tmpdir(), 'snackslist-'));
+const options = { dataFile: join(folder, 'list.json'), staticDir: join(folder, 'dist') };
+const handle = createApp(options);
+afterAll(() => rmSync(folder, { recursive: true, force: true }));
 const link = (id, store = 'vi-nsg') => `https://www.lottemart.vn/${store}/product/snack-${id}-p${id}`;
 let month = 0;
 let base;
@@ -32,13 +37,12 @@ function redirected(path) {
   return response;
 }
 
-async function call(path, { method = 'GET', body, headers, ctx = signedIn } = {}) {
-  const response = await worker.fetch(new Request(ORIGIN + path, {
+async function call(path, { method = 'GET', body, headers } = {}) {
+  return handle(new Request(ORIGIN + path, {
     method,
     headers: { 'content-type': 'application/json', 'x-lotte-view': 'summary', ...headers },
     body: body === undefined ? undefined : JSON.stringify(body)
-  }), env, ctx);
-  return response;
+  }));
 }
 
 async function ok(path, options) {
@@ -68,10 +72,9 @@ beforeEach(() => {
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-test('rejects requests without Cloudflare Access or from another site', async () => {
-  expect((await call(base, { ctx: {} })).status).toBe(403);
-  expect((await call('/api/extract', { method: 'POST', body: {}, ctx: {} })).status).toBe(403);
+test('rejects requests from another site', async () => {
   expect((await call(base, { headers: { origin: 'https://evil.test' } })).status).toBe(403);
+  expect((await call(base, { headers: { origin: 'null' } })).status).toBe(403);
   expect((await call(base, { headers: { origin: ORIGIN } })).status).toBe(200);
 });
 
@@ -91,7 +94,6 @@ test('a cart saved while prices are syncing is kept', async () => {
   const [an, binh] = await setUp();
   await saveCart(an, [draft(1)]);
 
-  // Poll a flag: a promise resolved from the test cannot resume another Durable Object's request.
   let released = false;
   lotte.mockImplementation(async () => {
     while (!released) await new Promise((resolve) => { setTimeout(resolve, 5); });
@@ -168,14 +170,11 @@ test('settings refuse to drop a member who has items', async () => {
 
 test('open pages are told about changes, and months stay separate', async () => {
   const [an] = await setUp();
-  const response = await call(`${base}/events`, { headers: { upgrade: 'websocket' } });
-  expect(response.status).toBe(101);
-  const messages = [];
-  response.webSocket.accept();
-  response.webSocket.addEventListener('message', ({ data }) => { messages.push(JSON.parse(data)); });
+  const reader = (await call(`${base}/events`)).body.pipeThrough(new TextDecoderStream()).getReader();
+  expect((await reader.read()).value).toContain('retry:');
   await saveCart(an, [draft(1)]);
-  await vi.waitFor(() => expect(messages).toEqual([{ type: 'period-change', action: 'cart-saved' }]));
-  response.webSocket.close();
+  expect((await reader.read()).value).toBe('event: period-change\ndata: {"action":"cart-saved"}\n\n');
+  await reader.cancel();
   expect((await ok('/api/months/2032/01')).items).toEqual([]);
 });
 
@@ -184,4 +183,39 @@ test('exports an Excel file and rejects invalid months', async () => {
   expect(response.headers.get('content-disposition')).toContain('attendance_list.xlsx');
   expect(new Uint8Array(await response.arrayBuffer()).slice(0, 2)).toEqual(new Uint8Array([0x50, 0x4b]));
   expect((await call('/api/months/2031/13')).status).toBe(400);
+});
+
+test('data survives a restart, and a damaged file is not overwritten', async () => {
+  const [an] = await setUp();
+  await saveCart(an, [draft(1)]);
+  const again = await createApp(options)(new Request(ORIGIN + base));
+  expect((await again.json()).items).toHaveLength(1);
+
+  const dataFile = join(folder, 'damaged.json');
+  writeFileSync(dataFile, '{"periods":');
+  expect(() => createApp({ ...options, dataFile })).toThrow(/damaged\.json/);
+  expect(readFileSync(dataFile, 'utf8')).toBe('{"periods":');
+});
+
+test('the HTTP server streams bodies and events, and serves only built files', async () => {
+  vi.unstubAllGlobals();
+  const server = createServer(options);
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const events = await fetch(`${origin}${base}/events`);
+    const reader = events.body.pipeThrough(new TextDecoderStream()).getReader();
+    await reader.read();
+    const saved = await fetch(`${origin}${base}/settings`, { method: 'PUT', headers: { origin }, body: JSON.stringify({ membersText: 'An' }) });
+    expect((await saved.json()).members[0].name).toBe('An');
+    expect((await reader.read()).value).toContain('"settings"');
+    await reader.cancel();
+    const large = await fetch(`${origin}${base}/settings`, { method: 'PUT', body: 'x'.repeat(1024 * 1024 + 1) });
+    expect(large.status).toBe(413);
+    expect((await fetch(`${origin}/..%2flist.json`)).status).toBe(404);
+    expect((await fetch(`${origin}/data/list.json`)).status).toBe(404);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => { server.close(resolve); });
+  }
 });

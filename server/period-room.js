@@ -1,5 +1,4 @@
-import { DurableObject } from 'cloudflare:workers';
-import { normalizeMoney, normalizeQuantity } from '../server/money.js';
+import { normalizeMoney, normalizeQuantity } from './money.js';
 import {
   applyCategories,
   applySyncResults,
@@ -13,21 +12,21 @@ import {
   normalizeProductIdentity,
   periodPayload,
   validatePeriodParts
-} from '../server/period.js';
-import { fetchProduct, normalizeProductPayload, syncProduct } from '../server/product.js';
+} from './period.js';
+import { fetchProduct, normalizeProductPayload, syncProduct } from './product.js';
 import { errorResponse, HttpError, json, readJson } from './http.js';
 
-/** Keeps retries and redirects for one request well below the free limit of 50 subrequests. */
+/** Reads Lotte a few pages at a time, so one sync does not flood it. */
 export const LOTTE_BATCH_SIZE = 4;
 
 /**
  * One month of shopping. Requests interleave only at an `await`, so every handler finishes its
  * network and body reads first, then loads, changes and saves the period without awaiting.
  */
-export class PeriodRoom extends DurableObject {
-  constructor(ctx, env) {
-    super(ctx, env);
-    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+export class PeriodRoom {
+  constructor(store) {
+    this.store = store;
+    this.listeners = new Set();
   }
 
   async fetch(request) {
@@ -43,7 +42,7 @@ export class PeriodRoom extends DurableObject {
     const action = `${request.method} ${section}${id ? '/:id' : ''}`;
     switch (action) {
       case 'GET ': return json(periodPayload(this.load(parsed)));
-      case 'GET events': return this.connect(request);
+      case 'GET events': return this.connect();
       case 'GET export': return this.exportReport(parsed);
       case 'POST sync': return this.sync(request, parsed);
       case 'POST categories': return this.fillCategories(request, parsed);
@@ -58,35 +57,39 @@ export class PeriodRoom extends DurableObject {
   }
 
   load(parsed) {
-    return normalizePeriod(this.ctx.storage.kv.get('period'), parsed, DEFAULT_BUDGET);
+    return normalizePeriod(this.store.get(parsed.key), parsed, DEFAULT_BUDGET);
   }
 
   save(period, action) {
     period.updatedAt = new Date().toISOString();
-    this.ctx.storage.kv.put('period', period);
-    const message = JSON.stringify({ type: 'period-change', action });
-    for (const socket of this.ctx.getWebSockets()) {
-      try {
-        socket.send(message);
-      } catch {
-        // The socket is closing; its page reloads the period when it reconnects.
-      }
-    }
+    this.store.put(period);
+    for (const send of this.listeners) send({ action });
     return periodPayload(period);
   }
 
-  connect(request) {
-    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
-      throw new HttpError(426, 'Cần kết nối WebSocket.');
-    }
-    const { 0: client, 1: server } = new WebSocketPair();
-    this.ctx.acceptWebSocket(server);
-    return new Response(null, { status: 101, webSocket: client });
+  /** Server-sent events: open pages reload the month when it changes. */
+  connect() {
+    const encoder = new TextEncoder();
+    let send;
+    let heartbeat;
+    const stop = () => {
+      clearInterval(heartbeat);
+      this.listeners.delete(send);
+    };
+    const body = new ReadableStream({
+      start: (controller) => {
+        const write = (text) => controller.enqueue(encoder.encode(text));
+        send = (change) => write(`event: period-change\ndata: ${JSON.stringify(change)}\n\n`);
+        this.listeners.add(send);
+        write('retry: 3000\n\n');
+        heartbeat = setInterval(() => write(': ping\n\n'), 25000);
+      },
+      cancel: stop
+    });
+    return new Response(body, {
+      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' }
+    });
   }
-
-  webSocketMessage() {}
-
-  webSocketClose() {}
 
   exportReport(parsed) {
     const filename = `SWE1_${parsed.key}_attendance_list.xlsx`;
